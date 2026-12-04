@@ -48,11 +48,16 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      with `ml_init_max_cpus()`; the fallback now calls `ml_init_max_cpus(1)` (also in 0002).
    - Result: the 10.6 kernel runs through `bsd_init` (BSD copyright, MAC Framework, buffer headers) and stops where it
      should without a root filesystem: `Waiting on <dict ... IOMedia ... Apple_HFS>` and `Still waiting for root device`.
-   - `serial=3` makes the kernel stall in `PE_init_kprintf`/`PE_init_printf` (nothing after "PE_init_iokit: enter"),
-     so `mk-boot-disk.sh` now defaults to `-v arch=x86_64`. Cause not yet found.
+   - `serial=3` looked like a stall but was lost output: `switch_to_serial_console()` was called, yet `serial_init()` only
+     ran for `debug=DB_KPRT`, so the UART stayed uninitialised and `uart_putc` dropped every byte (the screen stops
+     updating too). `patches/xnu-1504/0004` calls `serial_init()` when `serial&1`. The full kernel log now arrives on COM1.
    - Apply patches with `scripts/libxnu-patch.sh src/xnu-1504.15.3` (verified on a pristine tag).
-   - Open: Chameleon waits at `boot:` and twice at "Unable to find SMBIOS" (keys are sent with `qemu-type.py`; the plist
-     is ignored); under KVM the guest resets repeatedly after Chameleon starts (TCG does not), cause unknown.
+   - KVM resets were Chameleon's AMD branch: on an AMD host it reads MSR `0xC0010071` (`K10_COFVID_STATUS`), KVM injects
+     #GP before any IDT exists, and the guest triple-faults. `-cpu Penryn,+sse4.1,vendor=GenuineIntel` makes Chameleon
+     take its Intel path, so no host change (`ignore_msrs`) is needed. `scripts/qemu-kvm-test.sh` boots a disk under KVM
+     and logs COM1; the kernel reaches "Waiting on ... Apple_HFS" in under a minute instead of many.
+   - Open: Chameleon waits at `boot:` and at "Unable to find SMBIOS" (the plist is ignored); `qemu-kvm-test.sh` answers
+     both with `qemu-type.py`.
 4. [ ] Research spike: hosting XNU as a module in x86_64 Linux (go/no-go decision after).
 
 Upstream xnulinux docs and scripts are unchanged and remain arm64-only. Add upstream with

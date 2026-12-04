@@ -3,7 +3,7 @@
 # usage: qemu-boot.sh DISK.img SECONDS OUTPREFIX
 D=$1; S=${2:-20}; P=${3:-/work/out/qemu}
 rm -f $P.serial $P.ppm /tmp/mon.sock
-qemu-system-x86_64 -enable-kvm -cpu Penryn,+sse4.1 -machine q35 -m 2048 -smp 1 \
+qemu-system-x86_64 -enable-kvm -cpu Penryn,+sse4.1,vendor=GenuineIntel -machine q35 -m 2048 -smp 1 \
   -drive file="$D",format=raw,if=ide -vga std -display none \
   -serial file:$P.serial -monitor unix:/tmp/mon.sock,server,nowait &
 Q=$!
