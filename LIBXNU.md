@@ -29,15 +29,19 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      `CPUFAMILY_INTEL_SANDYBRIDGE`, a `mach_msg_destroy_from_kernel` stub (newer MIG emits it), a `__cxa_atexit` stub and a
      `___bzero` alias (modern clang). The compiler shim adds `-fgnu89-inline -mmacosx-version-min=10.6 -Wno-error`.
      CTF tools are stubs, so there is no CTF data. The makefiles hide failures behind exit 0: check the log for `error:`.
-3. [ ] Boot built kernels under QEMU/KVM to verify them. Not done. Findings so far: Docker has `/dev/kvm`, and QEMU, OVMF and
-   `hfsprogs` are installable in an Ubuntu 24.04 image. QEMU cannot load XNU directly (`-kernel` is Linux/multiboot only), so a
-   Darwin bootloader and an HFS+ volume are needed. Chosen route: Chameleon (boot-132 based, BIOS, source at ldx/chameleon,
-   GPLv2/APSL) built with this toolchain. Its build is Darwin-flavoured: kconfig `cconfig`, `cc -arch i386`, `ld -preload`, nasm;
-   `make config` is interactive, so `auto.conf` and `autoconf.h` must be written by hand. Success for a first milestone is
-   `scripts/build-chameleon.sh` (run in the container) now builds boot0, boot1h and the libraries; `boot2` fails at link
-   because modern ld64 rejects the 16-bit scattered relocations in `libsaio/asm.s`. Options: Apple's ld-classic (from
-   Command Line Tools, as macOS-DroidVM does), patching ld64, or porting boot2 to an ELF link plus a flat-binary step.
-   Success for a first milestone is the kernel printing its banner on the serial console (`-v serial=3`) and then waiting for a root device.
+3. [~] Boot built kernels under QEMU. **The 10.6 kernel starts**; it does not finish booting.
+   - Chameleon (boot-132 based BIOS bootloader, `ldx/chameleon`) builds with `docker/patch-ld64.sh` +
+     `scripts/build-chameleon.sh`. ld64 had to be patched for 16-bit scattered relocations; Apple's ld-classic was not used
+     (it needs Darling and a 565 MB Apple download, and shares ld64's relocation check).
+   - `scripts/mk-boot-disk.sh` builds a FAT32 disk without mounting (no HFS+ or loop support in Docker's kernel):
+     MBR boot0, boot1f32, `/boot`, `/mach_kernel`. `scripts/qemu-boot.sh`, `qemu-mon.py`, `qemu-type.py` drive QEMU.
+   - Result (QEMU TCG, q35, Penryn): Chameleon loads the 5.2 MB kernel from FAT32, then it prints
+     `Darwin Kernel Version 10.8.0 ... root:xnu-1504.15.3/obj/RELEASE_X86_64`, sets up VM (`vm_page_bootstrap`, kext
+     submap) and prints `mig_table_max_displ = 73`. After that the CPU is halted in `pmCPUHalt` with interrupts off,
+     i.e. most likely a panic whose text is not shown. Not yet diagnosed.
+   - Open: Chameleon waits at `boot:` and twice at "Unable to find SMBIOS" (keys are sent with `qemu-type.py`; the plist
+     is ignored); `serial=3` produced no COM1 output; under KVM the guest resets repeatedly after Chameleon starts
+     (TCG does not), cause unknown.
 4. [ ] Research spike: hosting XNU as a module in x86_64 Linux (go/no-go decision after).
 
 Upstream xnulinux docs and scripts are unchanged and remain arm64-only. Add upstream with
