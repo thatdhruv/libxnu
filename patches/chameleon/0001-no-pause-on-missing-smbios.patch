@@ -1,0 +1,13 @@
+diff --git a/i386/libsaio/smbios_getters.c b/i386/libsaio/smbios_getters.c
+index 386dd78..3b28c2a 100644
+--- a/i386/libsaio/smbios_getters.c
++++ b/i386/libsaio/smbios_getters.c
+@@ -646,7 +646,7 @@ SMBEntryPoint *getAddressOfSmbiosTable(void)
+ 		smbios = (SMBEntryPoint*)(((char*)smbios) + 16);
+ 	}
+ 	printf("ERROR: Unable to find SMBIOS!\n");
+-	pause();
++	// libxnu: do not pause: QEMU boots are unattended and the prompt eats keystrokes meant for boot:
+ 	return NULL;
+ }
+ 

@@ -1,0 +1,16 @@
+diff --git a/i386/libsaio/disk.c b/i386/libsaio/disk.c
+index e1195bf..7205fe4 100644
+--- a/i386/libsaio/disk.c
++++ b/i386/libsaio/disk.c
+@@ -1718,10 +1718,7 @@ static bool getOSVersion(BVRef bvr, char *str)
+ 	/*
+ 	 * Only look for OS Version on HFS+
+ 	 */
+-	if (bvr->fs_readfile != HFSReadFile)
+-	{
+-		return valid;
+-	}
++	// libxnu: also read the version from FAT32 volumes (libxnu boot disks cannot be HFS+ without a mounted loop device)
+ 
+ 	// OS X Recovery
+ 	sprintf(dirSpec, "hd(%d,%d)/com.apple.recovery.boot/SystemVersion.plist", BIOS_DEV_UNIT(bvr), bvr->part_no);

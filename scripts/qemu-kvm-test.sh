@@ -10,7 +10,7 @@ qemu-system-x86_64 -enable-kvm -cpu Penryn,+sse4.1,vendor=GenuineIntel -machine 
   -serial file:$P.serial -monitor unix:/tmp/mon.sock,server,nowait &
 sleep 15
 python3 /work/scripts/qemu-type.py /tmp/mon.sock "$F"
-for i in 1 2 3; do sleep 4; python3 /work/scripts/qemu-type.py /tmp/mon.sock ""; done   # SMBIOS "press a key"
+for i in 1 2 3 4 5 6; do sleep 3; python3 /work/scripts/qemu-type.py /tmp/mon.sock ""; done
 sleep 40
 python3 /work/scripts/qemu-mon.py /tmp/mon.sock "screendump $P.ppm" >/dev/null 2>&1
 kill %1

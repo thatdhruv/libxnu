@@ -30,6 +30,6 @@ bison -y -d -d -o parser.c parser.y 2>/dev/null; flex --header-file=lexer.yy.h -
 gcc -w -O0 -I. "-D__unused=__attribute__((unused))" -include stdlib.h -include string.h -include unistd.h -include sys/types.h -include sys/sysmacros.h \
   -o /usr/bin/config externs.c main.c mkglue.c mkheaders.c mkioconf.c mkmakefile.c mkswapconf.c openp.c searchp.c lexer.yy.c parser.c
 cd $T/bin
-cp xcrun md /usr/bin/; mkdir -p /usr/sbin; cp sysctl /usr/sbin/; cp decomment relpath ctfconvert ctfmerge ctfdump vers_string /usr/local/bin/
+cp xcrun md codesign /usr/bin/; mkdir -p /usr/sbin; cp sysctl /usr/sbin/; cp decomment relpath ctfconvert ctfmerge ctfdump vers_string /usr/local/bin/
 ln -sf /bin/tar /usr/bin/gnutar
 echo "old-xnu tools ready"

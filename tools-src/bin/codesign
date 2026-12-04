@@ -1,0 +1,3 @@
+#!/bin/sh
+# libxnu: no-op codesign (host tools run unsigned on Linux)
+exit 0

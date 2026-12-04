@@ -56,8 +56,17 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      #GP before any IDT exists, and the guest triple-faults. `-cpu Penryn,+sse4.1,vendor=GenuineIntel` makes Chameleon
      take its Intel path, so no host change (`ignore_msrs`) is needed. `scripts/qemu-kvm-test.sh` boots a disk under KVM
      and logs COM1; the kernel reaches "Waiting on ... Apple_HFS" in under a minute instead of many.
-   - Open: Chameleon waits at `boot:` and at "Unable to find SMBIOS" (the plist is ignored); `qemu-kvm-test.sh` answers
-     both with `qemu-type.py`.
+   - Chameleon patches (`patches/chameleon/`, applied by `scripts/build-chameleon.sh`): no `pause()` on a missing SMBIOS
+     table (it swallowed keystrokes meant for `boot:`), and the OS version is read from FAT32 volumes too.
+   - Chameleon picks the `boot_args` layout from `/System/Library/CoreServices/SystemVersion.plist`, normally on HFS+.
+     Without it every kernel gets the pre-10.7 layout, and a 10.7+ kernel panics with `Invalid memory map descriptor
+     size`. `mk-boot-disk.sh KERNEL OUT FLAGS 10.7` writes a stub plist (text only, no Apple content).
+   - `scripts/qemu-panic-dump.sh` pauses on the guest's triple fault and prints the kernel panic log from `debug_buf`.
+   - **10.7 (xnu-1699.32.7) builds and boots the same way**: Darwin 11.4.2, generic platform expert, `Waiting on ...
+     Apple_HFS`. `patches/xnu-1699/` holds 0001 (build fixes: prebuilt SETUP tools via `scripts/build-xnu-old.sh`,
+     no `-Werror`/`-freorder-blocks`, `-std=gnu++98`, AES `movzx` sizes, `cmpq`, `__cxa_atexit`, gawk escape, kxld
+     attribute comma), plus 0002 and 0004 shared with 1504. Build with `scripts/docker-build-old.sh src/xnu-1699.32.7`
+     (installs the tool shims in the container first; set `HOST_CC=gcc` etc. because `xcrun -find cc` is the cross compiler).
 4. [ ] Research spike: hosting XNU as a module in x86_64 Linux (go/no-go decision after).
 
 Upstream xnulinux docs and scripts are unchanged and remain arm64-only. Add upstream with

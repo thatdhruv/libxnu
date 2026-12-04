@@ -20,8 +20,8 @@ esac
 path=$(command -v "$real") || { echo "xcrun: cannot find $tool" >&2; exit 1; }
 if [ $find = 1 ]; then echo "$path"; else
   case $tool in
-    cc|clang|gcc) extra="-Wno-error -w -Wno-everything -mmacosx-version-min=10.6 -fgnu89-inline";;
-    c++|g++|clang++) extra="-Wno-error -w -Wno-everything -mmacosx-version-min=10.6 -fno-use-cxa-atexit";;
+    cc|clang|gcc) extra="-Wno-error -w -Wno-everything -mmacosx-version-min=10.6 -fgnu89-inline -Qunused-arguments -Wno-ignored-optimization-argument";;
+    c++|g++|clang++) extra="-Wno-error -w -Wno-everything -mmacosx-version-min=10.6 -fno-use-cxa-atexit -Qunused-arguments -Wno-ignored-optimization-argument";;
     *) extra=;;
   esac
   exec "$path" "$@" $extra

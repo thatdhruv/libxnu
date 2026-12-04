@@ -7,6 +7,7 @@
 set -euo pipefail
 SRC=${1:-/work/boot-src/chameleon}; W=/tmp/cham
 rm -rf $W && cp -r "$SRC" $W && cd $W
+for p in /work/patches/chameleon/*.patch; do patch -p1 < "$p"; done
 # natively built kconfig front end, run non-interactively in "rebuild" mode to generate auto.conf/autoconf.h/autoconf.inc
 cd i386/config && gcc -w -DKBUILD_NO_NLS "-DCURSES_LOC=<ncurses.h>" -DPATH_MAX=256 '-DPACKAGE="chameleon"' -I. \
   cconfig.c zconf.tab.c yesno.c textbox.c menubox.c checklist.c inputbox.c -o /usr/local/bin/cconfig -lncurses -lmenu && cd $W
