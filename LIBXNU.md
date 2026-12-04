@@ -37,8 +37,15 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      MBR boot0, boot1f32, `/boot`, `/mach_kernel`. `scripts/qemu-boot.sh`, `qemu-mon.py`, `qemu-type.py` drive QEMU.
    - Result (QEMU TCG, q35, Penryn): Chameleon loads the 5.2 MB kernel from FAT32, then it prints
      `Darwin Kernel Version 10.8.0 ... root:xnu-1504.15.3/obj/RELEASE_X86_64`, sets up VM (`vm_page_bootstrap`, kext
-     submap) and prints `mig_table_max_displ = 73`. After that the CPU is halted in `pmCPUHalt` with interrupts off,
-     i.e. most likely a panic whose text is not shown. Not yet diagnosed.
+     submap) and prints `mig_table_max_displ = 73`.
+   - The first halt was a panic, read from the guest with `pmemsave` of `debug_buf` (the console shows nothing):
+     `Unable to find driver for this platform: "ACPI"` (`IOPlatformExpert.cpp:1385`). Apple's platform drivers
+     (AppleACPIPlatform etc.) are closed-source kexts, absent from the open source drop, so IOKit falls through to
+     `IOPanicPlatform`. `patches/xnu-1504/0002-generic-platform-expert-fallback.patch` makes that fallback start the
+     generic `IOPlatformExpert` instead.
+   - With 0002 there is no panic (`debug_buf` empty), but the screen stops at the same line and the CPU sits in
+     `machine_idle` with interrupts enabled, i.e. every thread is blocked. No `bsd_init` output ever appears, so the
+     bootstrap thread is waiting on something before BSD starts. Not yet diagnosed.
    - Open: Chameleon waits at `boot:` and twice at "Unable to find SMBIOS" (keys are sent with `qemu-type.py`; the plist
      is ignored); `serial=3` produced no COM1 output; under KVM the guest resets repeatedly after Chameleon starts
      (TCG does not), cause unknown.
