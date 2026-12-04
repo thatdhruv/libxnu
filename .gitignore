@@ -6,3 +6,4 @@ out/
 tools-src/*
 !tools-src/bin/
 !tools-src/shim/
+boot-src/

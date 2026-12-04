@@ -34,7 +34,10 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
    Darwin bootloader and an HFS+ volume are needed. Chosen route: Chameleon (boot-132 based, BIOS, source at ldx/chameleon,
    GPLv2/APSL) built with this toolchain. Its build is Darwin-flavoured: kconfig `cconfig`, `cc -arch i386`, `ld -preload`, nasm;
    `make config` is interactive, so `auto.conf` and `autoconf.h` must be written by hand. Success for a first milestone is
-   the kernel printing its banner on the serial console (`-v serial=3`) and then waiting for a root device.
+   `scripts/build-chameleon.sh` (run in the container) now builds boot0, boot1h and the libraries; `boot2` fails at link
+   because modern ld64 rejects the 16-bit scattered relocations in `libsaio/asm.s`. Options: Apple's ld-classic (from
+   Command Line Tools, as macOS-DroidVM does), patching ld64, or porting boot2 to an ELF link plus a flat-binary step.
+   Success for a first milestone is the kernel printing its banner on the serial console (`-v serial=3`) and then waiting for a root device.
 4. [ ] Research spike: hosting XNU as a module in x86_64 Linux (go/no-go decision after).
 
 Upstream xnulinux docs and scripts are unchanged and remain arm64-only. Add upstream with
