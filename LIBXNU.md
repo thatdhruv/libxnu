@@ -29,7 +29,12 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      `CPUFAMILY_INTEL_SANDYBRIDGE`, a `mach_msg_destroy_from_kernel` stub (newer MIG emits it), a `__cxa_atexit` stub and a
      `___bzero` alias (modern clang). The compiler shim adds `-fgnu89-inline -mmacosx-version-min=10.6 -Wno-error`.
      CTF tools are stubs, so there is no CTF data. The makefiles hide failures behind exit 0: check the log for `error:`.
-3. [ ] Boot built kernels under QEMU/KVM to verify them.
+3. [ ] Boot built kernels under QEMU/KVM to verify them. Not done. Findings so far: Docker has `/dev/kvm`, and QEMU, OVMF and
+   `hfsprogs` are installable in an Ubuntu 24.04 image. QEMU cannot load XNU directly (`-kernel` is Linux/multiboot only), so a
+   Darwin bootloader and an HFS+ volume are needed. Chosen route: Chameleon (boot-132 based, BIOS, source at ldx/chameleon,
+   GPLv2/APSL) built with this toolchain. Its build is Darwin-flavoured: kconfig `cconfig`, `cc -arch i386`, `ld -preload`, nasm;
+   `make config` is interactive, so `auto.conf` and `autoconf.h` must be written by hand. Success for a first milestone is
+   the kernel printing its banner on the serial console (`-v serial=3`) and then waiting for a root device.
 4. [ ] Research spike: hosting XNU as a module in x86_64 Linux (go/no-go decision after).
 
 Upstream xnulinux docs and scripts are unchanged and remain arm64-only. Add upstream with
