@@ -1,8 +1,17 @@
 diff --git a/iokit/Kernel/IOPlatformExpert.cpp b/iokit/Kernel/IOPlatformExpert.cpp
-index f00ffd7..64ddc36 100644
+index f00ffd7..bf299e1 100644
 --- a/iokit/Kernel/IOPlatformExpert.cpp
 +++ b/iokit/Kernel/IOPlatformExpert.cpp
-@@ -1381,9 +1381,12 @@ bool IOPanicPlatform::start(IOService * provider) {
+@@ -1365,6 +1365,8 @@ IOReturn IOPlatformDevice::getResources( void )
+ * the kernel with a suitable message.
+ *********************************************************************/
+ 
++extern "C" void ml_init_max_cpus(unsigned long max_cpus);
++
+ class IOPanicPlatform : IOPlatformExpert {
+     OSDeclareDefaultStructors(IOPanicPlatform);
+ 
+@@ -1381,9 +1383,17 @@ bool IOPanicPlatform::start(IOService * provider) {
  
      if (provider) platform_name = provider->getName();
  
@@ -16,6 +25,11 @@ index f00ffd7..64ddc36 100644
 +     * instead of panicking, so the kernel can go on to wait for a root device.
 +     */
 +    IOLog("libxnu: no platform driver for \"%s\", using the generic IOPlatformExpert\n", platform_name);
++    /*
++     * ml_get_max_cpus() sleeps until a platform driver reports the CPU count with ml_init_max_cpus() (AppleACPIPlatform
++     * does, from the ACPI MADT); without it vm_commpage_init() never returns. Report the boot CPU only.
++     */
++    ml_init_max_cpus(1);
 +    return IOPlatformExpert::start(provider);
  }
  

@@ -1,0 +1,210 @@
+diff --git a/iokit/Kernel/IOStartIOKit.cpp b/iokit/Kernel/IOStartIOKit.cpp
+index 7b70541..7797911 100644
+--- a/iokit/Kernel/IOStartIOKit.cpp
++++ b/iokit/Kernel/IOStartIOKit.cpp
+@@ -118,8 +118,12 @@ extern int debug_mode;
+  */
+ void (*record_startup_extensions_function)(void) = 0;
+ 
++extern "C" int printf(const char *, ...);
++#define LXDBG(m) printf("StartIOKit: " m "\n") /* libxnu debug */
++
+ void StartIOKit( void * p1, void * p2, void * p3, void * p4 )
+ {
++    LXDBG("enter");
+     IOPlatformExpertDevice *	rootNub;
+     int				debugFlags;
+ 	uint32_t		intThreshold;
+@@ -148,12 +152,17 @@ void StartIOKit( void * p1, void * p2, void * p3, void * p4 )
+     // initialise as basic OS services.
+     //
+     IOLibInit(); 
++    LXDBG("IOLibInit done");
+     OSlibkernInit();
++    LXDBG("OSlibkernInit done");
+ 
+     rootNub = new IOPlatformExpertDevice;
+ 
++    LXDBG("rootNub created");
+     if( rootNub && rootNub->initWithArgs( p1, p2, p3, p4)) {
++        LXDBG("initWithArgs done");
+         rootNub->attach( 0 );
++        LXDBG("attach done");
+ 
+        /* If the bootstrap segment set up a function to record startup
+         * extensions, call it now.
+@@ -162,7 +171,9 @@ void StartIOKit( void * p1, void * p2, void * p3, void * p4 )
+             record_startup_extensions_function();
+         }
+ 
++        LXDBG("calling registerService");
+         rootNub->registerService();
++        LXDBG("registerService returned");
+ 
+ #if !NO_KEXTD
+        /* Add a busy count to keep the registry busy until kextd has
+diff --git a/osfmk/i386/commpage/commpage.c b/osfmk/i386/commpage/commpage.c
+index 5303064..153a6a2 100644
+--- a/osfmk/i386/commpage/commpage.c
++++ b/osfmk/i386/commpage/commpage.c
+@@ -117,9 +117,11 @@ commpage_allocate(
+ 	if (submap == NULL)
+ 		panic("commpage submap is null");
+ 
++	printf("commpage_allocate: vm_map\n"); /* libxnu debug */
+ 	if (vm_map(kernel_map,&kernel_addr,area_used,0,VM_FLAGS_ANYWHERE,NULL,0,FALSE,VM_PROT_ALL,VM_PROT_ALL,VM_INHERIT_NONE))
+ 		panic("cannot allocate commpage");
+ 
++	printf("commpage_allocate: vm_map_wire\n");
+ 	if (vm_map_wire(kernel_map,kernel_addr,kernel_addr+area_used,VM_PROT_DEFAULT,FALSE))
+ 		panic("cannot wire commpage");
+ 
+@@ -131,10 +133,12 @@ commpage_allocate(
+ 	 *
+ 	 * JMM - What we really need is a way to create it like this in the first place.
+ 	 */
++	printf("commpage_allocate: lookup_entry\n");
+ 	if (!vm_map_lookup_entry( kernel_map, vm_map_trunc_page(kernel_addr), &entry) || entry->is_sub_map)
+ 		panic("cannot find commpage entry");
+ 	entry->object.vm_object->copy_strategy = MEMORY_OBJECT_COPY_NONE;
+ 
++	printf("commpage_allocate: mach_make_memory_entry\n");
+ 	if (mach_make_memory_entry( kernel_map,		// target map
+ 				    &size,		// size 
+ 				    kernel_addr,	// offset (address in kernel map)
+@@ -143,6 +147,7 @@ commpage_allocate(
+ 				    NULL ))		// parent_entry (what is this?)
+ 		panic("cannot make entry for commpage");
+ 
++	printf("commpage_allocate: vm_map_64\n");
+ 	if (vm_map_64(	submap,				// target map (shared submap)
+ 			&zero,				// address (map into 1st page in submap)
+ 			area_used,			// size
+diff --git a/osfmk/kern/startup.c b/osfmk/kern/startup.c
+index fb673da..ee6d12a 100644
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -154,7 +154,7 @@ kernel_bootstrap(void)
+ 
+ 	printf("%s\n", version); /* log kernel version */
+ 
+-#define kernel_bootstrap_kprintf(x...) /* kprintf("kernel_bootstrap: " x) */
++#define kernel_bootstrap_kprintf(x...) printf("kernel_bootstrap: " x) /* libxnu debug */
+ 
+ 	/* i386_vm_init already checks for this ; do it aagin anyway */
+         if (PE_parse_boot_argn("srv", &srv, sizeof (srv))) {
+@@ -248,7 +248,7 @@ kernel_bootstrap_thread(void)
+ {
+ 	processor_t		processor = current_processor();
+ 
+-#define kernel_bootstrap_thread_kprintf(x...) /* kprintf("kernel_bootstrap_thread: " x) */
++#define kernel_bootstrap_thread_kprintf(x...) printf("kernel_bootstrap_thread: " x) /* libxnu debug */
+ 	kernel_bootstrap_thread_kprintf("calling idle_thread_create\n");
+ 	/*
+ 	 * Create the idle processor thread.
+@@ -308,10 +308,14 @@ kernel_bootstrap_thread(void)
+ #endif
+ 
+ #ifdef	IOKIT
++	kernel_bootstrap_thread_kprintf("calling PE_init_iokit\n");
+ 	PE_init_iokit();
++	kernel_bootstrap_thread_kprintf("PE_init_iokit returned\n");
+ #endif
+ 	
++	kernel_bootstrap_thread_kprintf("calling spllo\n");
+ 	(void) spllo();		/* Allow interruptions */
++	kernel_bootstrap_thread_kprintf("spllo done\n");
+ 
+ #if (defined(__i386__) || defined(__x86_64__)) && NCOPY_WINDOWS > 0
+ 	/*
+@@ -327,8 +331,11 @@ kernel_bootstrap_thread(void)
+ 	/*
+ 	 *	Initialize the shared region module.
+ 	 */
++	kernel_bootstrap_thread_kprintf("calling vm_shared_region_init\n");
+ 	vm_shared_region_init();
++	kernel_bootstrap_thread_kprintf("calling vm_commpage_init\n");
+ 	vm_commpage_init();
++	kernel_bootstrap_thread_kprintf("vm_commpage_init done\n");
+ 
+ #if CONFIG_MACF
+ 	mac_policy_initmach();
+@@ -338,7 +345,9 @@ kernel_bootstrap_thread(void)
+ 	 *	Start the user bootstrap.
+ 	 */
+ #ifdef	MACH_BSD
++	kernel_bootstrap_thread_kprintf("calling bsd_init\n");
+ 	bsd_init();
++	kernel_bootstrap_thread_kprintf("bsd_init returned\n");
+ #endif
+ 
+     /*
+diff --git a/osfmk/vm/vm_shared_region.c b/osfmk/vm/vm_shared_region.c
+index 05fa656..f4fbfbb 100644
+--- a/osfmk/vm/vm_shared_region.c
++++ b/osfmk/vm/vm_shared_region.c
+@@ -1320,21 +1320,28 @@ vm_commpage_init(void)
+ 		("commpage: -> init()\n"));
+ 
+ 	/* create the 32-bit comm page */
++	printf("vm_commpage_init: 32-bit\n"); /* libxnu debug */
+ 	_vm_commpage_init(&commpage32_handle, _COMM_PAGE32_AREA_LENGTH);
++	printf("vm_commpage_init: 32-bit created\n");
+ 	commpage32_entry = (vm_named_entry_t) commpage32_handle->ip_kobject;
+ 	commpage32_map = commpage32_entry->backing.map;
+ 
+ 	/* XXX if (cpu_is_64bit_capable()) ? */
+ 	/* create the 64-bit comm page */
++	printf("vm_commpage_init: 64-bit\n");
+ 	_vm_commpage_init(&commpage64_handle, _COMM_PAGE64_AREA_LENGTH);
++	printf("vm_commpage_init: 64-bit created\n");
+ 	commpage64_entry = (vm_named_entry_t) commpage64_handle->ip_kobject;
+ 	commpage64_map = commpage64_entry->backing.map;
+ 
+ 	/* populate them according to this specific platform */
++	printf("vm_commpage_init: populate\n");
+ 	commpage_populate();
++	printf("vm_commpage_init: populated\n");
+ 	__commpage_setup = 1;
+ #if defined(__i386__) || defined(__x86_64__)
+ 	if (__system_power_source == 0) {
++		printf("vm_commpage_init: powersource\n");
+ 		post_sys_powersource_internal(0, 1);
+ 	}
+ #endif /* __i386__ || __x86_64__ */
+diff --git a/pexpert/i386/pe_init.c b/pexpert/i386/pe_init.c
+index 7b37f5e..8e4815a 100644
+--- a/pexpert/i386/pe_init.c
++++ b/pexpert/i386/pe_init.c
+@@ -110,8 +110,10 @@ void PE_init_iokit(void)
+     uint32_t		*map;
+ 	boot_progress_element *bootPict;
+ 
++    printf("PE_init_iokit: enter\n"); /* libxnu debug */
+     PE_init_kprintf(TRUE);
+     PE_init_printf(TRUE);
++    printf("PE_init_iokit: printf init done\n");
+ 
+     kprintf("Kernel boot args: '%s'\n", PE_boot_args());
+ 
+@@ -150,17 +152,20 @@ void PE_init_iokit(void)
+     default_noroot_data   = failedBootPict;
+     }
+     
++    printf("PE_init_iokit: CLUT/noroot done\n");
+     /*
+      * Initialize the panic UI
+      */
+     panic_ui_initialize( (unsigned char *) appleClut8 );
+ 
++    printf("PE_init_iokit: panic_ui done\n");
+     /*
+      * Initialize the spinning wheel (progress indicator).
+      */
+     vc_progress_initialize( &default_progress, default_progress_data,
+                             (unsigned char *) appleClut8 );
+ 
++    printf("PE_init_iokit: vc_progress done, calling StartIOKit\n");
+     (void) StartIOKit( PE_state.deviceTreeHead, PE_state.bootArgs, gPEEFIRuntimeServices, NULL);
+ }
+ 

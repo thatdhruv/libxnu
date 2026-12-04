@@ -29,7 +29,7 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      `CPUFAMILY_INTEL_SANDYBRIDGE`, a `mach_msg_destroy_from_kernel` stub (newer MIG emits it), a `__cxa_atexit` stub and a
      `___bzero` alias (modern clang). The compiler shim adds `-fgnu89-inline -mmacosx-version-min=10.6 -Wno-error`.
      CTF tools are stubs, so there is no CTF data. The makefiles hide failures behind exit 0: check the log for `error:`.
-3. [~] Boot built kernels under QEMU. **The 10.6 kernel starts**; it does not finish booting.
+3. [~] Boot built kernels under QEMU. **The 10.6 kernel boots to "Still waiting for root device"** (the expected stop without a root filesystem).
    - Chameleon (boot-132 based BIOS bootloader, `ldx/chameleon`) builds with `docker/patch-ld64.sh` +
      `scripts/build-chameleon.sh`. ld64 had to be patched for 16-bit scattered relocations; Apple's ld-classic was not used
      (it needs Darling and a 565 MB Apple download, and shares ld64's relocation check).
@@ -41,14 +41,18 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
    - The first halt was a panic, read from the guest with `pmemsave` of `debug_buf` (the console shows nothing):
      `Unable to find driver for this platform: "ACPI"` (`IOPlatformExpert.cpp:1385`). Apple's platform drivers
      (AppleACPIPlatform etc.) are closed-source kexts, absent from the open source drop, so IOKit falls through to
-     `IOPanicPlatform`. `patches/xnu-1504/0002-generic-platform-expert-fallback.patch` makes that fallback start the
-     generic `IOPlatformExpert` instead.
-   - With 0002 there is no panic (`debug_buf` empty), but the screen stops at the same line and the CPU sits in
-     `machine_idle` with interrupts enabled, i.e. every thread is blocked. No `bsd_init` output ever appears, so the
-     bootstrap thread is waiting on something before BSD starts. Not yet diagnosed.
+     `IOPanicPlatform`. `patches/xnu-1504/0002` makes that fallback start the generic `IOPlatformExpert` instead.
+   - The next stall (CPU idle in `machine_idle`, no output) was found with printf breadcrumbs
+     (`patches/xnu-1504/0003-boot-trace-printfs.patch`, optional, `TRACE=1 scripts/libxnu-patch.sh`): it is
+     `ml_get_max_cpus()` inside `commpage_populate()`. That call sleeps until a platform driver reports the CPU count
+     with `ml_init_max_cpus()`; the fallback now calls `ml_init_max_cpus(1)` (also in 0002).
+   - Result: the 10.6 kernel runs through `bsd_init` (BSD copyright, MAC Framework, buffer headers) and stops where it
+     should without a root filesystem: `Waiting on <dict ... IOMedia ... Apple_HFS>` and `Still waiting for root device`.
+   - `serial=3` makes the kernel stall in `PE_init_kprintf`/`PE_init_printf` (nothing after "PE_init_iokit: enter"),
+     so `mk-boot-disk.sh` now defaults to `-v arch=x86_64`. Cause not yet found.
+   - Apply patches with `scripts/libxnu-patch.sh src/xnu-1504.15.3` (verified on a pristine tag).
    - Open: Chameleon waits at `boot:` and twice at "Unable to find SMBIOS" (keys are sent with `qemu-type.py`; the plist
-     is ignored); `serial=3` produced no COM1 output; under KVM the guest resets repeatedly after Chameleon starts
-     (TCG does not), cause unknown.
+     is ignored); under KVM the guest resets repeatedly after Chameleon starts (TCG does not), cause unknown.
 4. [ ] Research spike: hosting XNU as a module in x86_64 Linux (go/no-go decision after).
 
 Upstream xnulinux docs and scripts are unchanged and remain arm64-only. Add upstream with

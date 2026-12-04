@@ -2,7 +2,7 @@
 # Run INSIDE libxnu-boot: build a bootable FAT32 disk image (MBR + boot0, FAT32 partition + boot1f32, /boot, /mach_kernel).
 # usage: mk-boot-disk.sh KERNEL OUT.img "KERNEL FLAGS"
 set -euo pipefail
-K=$1; OUT=$2; FLAGS=${3:--v serial=3 arch=x86_64}
+K=$1; OUT=$2; FLAGS=${3:--v arch=x86_64}
 C=/work/out/chameleon; T=$(mktemp -d)
 truncate -s 256M "$OUT"
 echo 'start=2048, type=0b, bootable' | sfdisk -q "$OUT"
