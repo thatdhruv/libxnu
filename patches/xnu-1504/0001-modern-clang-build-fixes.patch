@@ -1,3 +1,107 @@
+diff --git a/bsd/conf/MASTER b/bsd/conf/MASTER
+index 93872ad..540459c 100644
+--- a/bsd/conf/MASTER
++++ b/bsd/conf/MASTER
+@@ -162,7 +162,6 @@ options     OLD_SEMWAIT_SIGNAL  # old semwait_signal handler
+ #
+ options		SOCKETS		# socket support			# <inet, inet6, netat>
+ options 	DIAGNOSTIC	# diagnostics				# <diagnostic>
+-options		CONFIG_DTRACE	# dtrace support			# <config_dtrace>
+ options		GPROF		# build profiling			# <profile>
+ options		SENDFILE	# sendfile					# <sendfile>
+ options		NETWORKING	# networking layer			# <inet, inet6, netat>
+diff --git a/bsd/conf/MASTER.i386 b/bsd/conf/MASTER.i386
+index 1e66419..881559e 100644
+--- a/bsd/conf/MASTER.i386
++++ b/bsd/conf/MASTER.i386
+@@ -44,7 +44,7 @@
+ #  
+ #  Standard Apple Research Configurations:
+ #  -------- ----- -------- ---------------
+-#  BASE =        [ intel mach medium config_dtrace vol pst gdb kernobjc fixpri simple_clock mdebug kernserv driverkit uxpr kernstack ipc_compat ipc_debug sysv_sem sysv_msg sysv_shm audit panic_info config_imageboot config_workqueue psynch ]
++#  BASE =        [ intel mach medium vol pst gdb kernobjc fixpri simple_clock mdebug kernserv driverkit uxpr kernstack ipc_compat ipc_debug sysv_sem sysv_msg sysv_shm audit panic_info config_imageboot config_workqueue psynch ]
+ #  FILESYS =	 [ devfs revfs hfs journaling fdesc config_fse quota namedstreams fifo union config_volfs config_hfs_trim hfs_compression config_imgsrc_access ]
+ #  NETWORKING =  [ inet inet6 compat_oldsock tcpdrop_synfin bpfilter ipdivert ipfirewall ipv6firewall ipfw2 dummynet traffic_mgt sendfile netmibs bond vlan gif stf zlib randomipid ifnet_input_chk config_mbuf_jumbo ipflow pkt_priority if_bridge ]
+ #  NFS =         [ nfsclient nfsserver ]
+@@ -58,7 +58,7 @@
+ #  EMBEDDED_FILESYS =	[ devfs hfs journaling fdesc fifo ]
+ #  EMBEDDED_NET =	[ inet compat_oldsock tcpdrop_synfin bpfilter config_mbuf_noexpand ]
+ #  EMBEDDED =		[ EMBEDDED_BASE EMBEDDED_NET VPN EMBEDDED_FILESYS libdriver no_printf_str no_kprintf_str no_kdebug ]
+-#  DEVELOPMENT =	[ EMBEDDED_BASE EMBEDDED_NET NFS VPN EMBEDDED_FILESYS libdriver netmibs development mach_assert config_dtrace ]
++#  DEVELOPMENT =	[ EMBEDDED_BASE EMBEDDED_NET NFS VPN EMBEDDED_FILESYS libdriver netmibs development mach_assert ]
+ #
+ ######################################################################
+ #
+diff --git a/bsd/conf/MASTER.ppc b/bsd/conf/MASTER.ppc
+index d99b6e4..e134caf 100644
+--- a/bsd/conf/MASTER.ppc
++++ b/bsd/conf/MASTER.ppc
+@@ -45,7 +45,7 @@
+ #  Standard Apple Research Configurations:
+ #  -------- ----- -------- ---------------
+ #
+-#  BASE =        [ ppc mach medium config_dtrace vol pst gdb noprofiling simple_clock kernstack sysv_sem sysv_msg sysv_shm audit panic_info config_imageboot config_workqueue ]
++#  BASE =        [ ppc mach medium vol pst gdb noprofiling simple_clock kernstack sysv_sem sysv_msg sysv_shm audit panic_info config_imageboot config_workqueue ]
+ #  FILESYS =	 [ devfs revfs hfs journaling fdesc config_fse quota namedstreams fifo union config_volfs config_hfs_trim hfs_compression ]
+ #  NETWORKING =  [ inet inet6 compat_oldsock tcpdrop_synfin bpfilter ipdivert ipfirewall ipv6firewall ipfw2 dummynet traffic_mgt sendfile netmibs bond vlan gif stf zlib randomipid ifnet_input_chk ipflow pkt_priority ]
+ #  NFS =         [ nfsclient nfsserver ]
+diff --git a/bsd/conf/MASTER.x86_64 b/bsd/conf/MASTER.x86_64
+index 1050897..c257b0a 100644
+--- a/bsd/conf/MASTER.x86_64
++++ b/bsd/conf/MASTER.x86_64
+@@ -44,7 +44,7 @@
+ #  
+ #  Standard Apple Research Configurations:
+ #  -------- ----- -------- ---------------
+-#  BASE =        [ intel mach medium config_dtrace vol pst gdb kernobjc fixpri simple_clock mdebug kernserv driverkit uxpr kernstack ipc_compat ipc_debug sysv_sem sysv_msg sysv_shm audit panic_info config_imageboot config_workqueue psynch ]
++#  BASE =        [ intel mach medium vol pst gdb kernobjc fixpri simple_clock mdebug kernserv driverkit uxpr kernstack ipc_compat ipc_debug sysv_sem sysv_msg sysv_shm audit panic_info config_imageboot config_workqueue psynch ]
+ #  FILESYS =	 [ devfs revfs hfs journaling fdesc config_fse quota namedstreams fifo union config_volfs config_hfs_trim hfs_compression config_imgsrc_access ]
+ #  NETWORKING =  [ inet inet6 compat_oldsock tcpdrop_synfin bpfilter ipdivert ipfirewall ipv6firewall ipfw2 dummynet traffic_mgt sendfile netmibs bond vlan gif stf zlib randomipid ifnet_input_chk config_mbuf_jumbo ipflow pkt_priority if_bridge ]
+ #  NFS =         [ nfsclient nfsserver ]
+diff --git a/bsd/kern/kern_malloc.c b/bsd/kern/kern_malloc.c
+index ff86bff..16165ac 100644
+--- a/bsd/kern/kern_malloc.c
++++ b/bsd/kern/kern_malloc.c
+@@ -543,8 +543,8 @@ _MALLOC(
+ 	int		type,
+ 	int		flags)
+ {
+-	MDECL(size)	*mem;
+-	size_t		memsize = sizeof (*mem);
++	struct _mhead *mem;
++	size_t		memsize = size + sizeof (struct _mhead);
+ 
+ 	if (type >= M_LAST)
+ 		panic("_malloc TYPE");
+@@ -575,12 +575,12 @@ _MALLOC(
+ 	if (!mem)
+ 		return (0);
+ 
+-	mem->hdr.mlen = memsize;
++	mem->mlen = memsize;
+ 
+ 	if (flags & M_ZERO)
+-		bzero(mem->hdr.dat, size);
++		bzero(mem->dat, size);
+ 
+-	return  (mem->hdr.dat);
++	return  (mem->dat);
+ }
+ 
+ void
+diff --git a/bsd/kern/makesyscalls.sh b/bsd/kern/makesyscalls.sh
+index d8b11ba..e22c18d 100755
+--- a/bsd/kern/makesyscalls.sh
++++ b/bsd/kern/makesyscalls.sh
+@@ -678,7 +678,7 @@ s/\$//g
+ 		if (add_64bit_unsafe == 1  && add_64bit_fakesafe == 0)
+ 			my_flags = "UNSAFE_64BIT";
+ 
+-		printf("\t{%s, %s, %s, \(sy_call_t *\)%s, %s, %s, %s, %s},", 
++		printf("\t{%s, %s, %s, (sy_call_t *)%s, %s, %s, %s, %s},", 
+ 				argssize, add_resv, my_flags, tempname, munge32, munge64, munge_ret, size32) > sysent
+ 		linesize = length(argssize) + length(add_resv) + length(my_flags) + length(tempname) + \
+ 				length(munge32) + length(munge64) + length(munge_ret) + 28
 diff --git a/bsd/security/audit/audit_bsd.c b/bsd/security/audit/audit_bsd.c
 index fdae0d7..797a300 100644
 --- a/bsd/security/audit/audit_bsd.c
@@ -72,6 +176,97 @@ index a46021e..a25603d 100644
  };
  
  #define getDataP(osd)	((ioGMDData *) (osd)->getBytesNoCopy())
+diff --git a/libkern/c++/OSRuntime.cpp b/libkern/c++/OSRuntime.cpp
+index 88df070..64605fe 100644
+--- a/libkern/c++/OSRuntime.cpp
++++ b/libkern/c++/OSRuntime.cpp
+@@ -583,3 +583,14 @@ __throw_length_error(const char *msg __unused)
+ 
+ };
+ 
++
++/*
++ * libxnu: modern clang registers static destructors through __cxa_atexit even with -fapple-kext.
++ * The kernel never runs static destructors, so registration is accepted and ignored.
++ */
++extern "C" int
++__cxa_atexit(void (*func)(void *), void *arg, void *dso)
++{
++	(void)func; (void)arg; (void)dso;
++	return 0;
++}
+diff --git a/osfmk/conf/MASTER b/osfmk/conf/MASTER
+index cadb1a9..c440025 100644
+--- a/osfmk/conf/MASTER
++++ b/osfmk/conf/MASTER
+@@ -135,7 +135,6 @@ options		KDEBUG		# kernel tracing	# <kdebug>
+ # CONFIG_DTRACE enables code needed to support DTrace. Currently this is
+ # only used for delivery of traps/interrupts to DTrace.
+ #
+-options		CONFIG_DTRACE	#		# <config_dtrace>
+ 
+ # MACH_COUNTERS enables code that handles various counters in the system.
+ # 
+diff --git a/osfmk/conf/MASTER.i386 b/osfmk/conf/MASTER.i386
+index b8cd08e..5993ebb 100644
+--- a/osfmk/conf/MASTER.i386
++++ b/osfmk/conf/MASTER.i386
+@@ -9,14 +9,14 @@
+ #  Standard Apple MacOS X Configurations:
+ #  -------- ---- -------- ---------------
+ #
+-#  RELEASE = [ medium intel pc iokit mach_pe mach mach_kdp config_serial_kdp event vol hd pst gdb fixpri simple_clock mkernserv uxpr kernstack ipc_compat ipc_debug fb mk30 mk30_i386 hibernation config_sleep crypto config_dtrace config_mca config_vmx config_counters ]
++#  RELEASE = [ medium intel pc iokit mach_pe mach mach_kdp config_serial_kdp event vol hd pst gdb fixpri simple_clock mkernserv uxpr kernstack ipc_compat ipc_debug fb mk30 mk30_i386 hibernation config_sleep crypto config_mca config_vmx config_counters ]
+ #  DEBUG= [ RELEASE osf_debug debug mach_kdb mach_assert]
+ #  PROFILE = [ RELEASE profile ]
+ #
+ #
+ #  EMBEDDED_BASE = [ bsmall intel pc iokit mach_pe mach mach_kdp config_serial_kdp event vol hd pst gdb fixpri simple_clock mkernserv uxpr kernstack ipc_compat ipc_debug fb mk30 mk30_i386 hibernation config_sleep crypto ]
+ #  EMBEDDED = [ EMBEDDED_BASE no_printf_str no_kprintf_str no_kdebug ]
+-#  DEVELOPMENT = [ EMBEDDED_BASE mach_assert config_dtrace config_counters ]
++#  DEVELOPMENT = [ EMBEDDED_BASE mach_assert config_counters ]
+ #
+ ######################################################################
+ #
+diff --git a/osfmk/conf/MASTER.ppc b/osfmk/conf/MASTER.ppc
+index 98036b3..63066f1 100644
+--- a/osfmk/conf/MASTER.ppc
++++ b/osfmk/conf/MASTER.ppc
+@@ -9,7 +9,7 @@
+ #  Standard Apple MacOS X Configurations:
+ #  -------- ---- -------- ---------------
+ #
+-#  RELEASE       = [ medium mach_bsd mach_kdp iokit mach_pe ppc mach hibernation crypto config_dtrace config_counters ]
++#  RELEASE       = [ medium mach_bsd mach_kdp iokit mach_pe ppc mach hibernation crypto config_counters ]
+ #  DEVELOPMENT	 = [ RELEASE ]
+ #  RELEASE_TRACE = [ RELEASE kdebug ]
+ #  DEBUG         = [ RELEASE mach_kdb debug mach_assert ]
+diff --git a/osfmk/conf/MASTER.x86_64 b/osfmk/conf/MASTER.x86_64
+index a3f336c..fafb429 100644
+--- a/osfmk/conf/MASTER.x86_64
++++ b/osfmk/conf/MASTER.x86_64
+@@ -9,7 +9,7 @@
+ #  Standard Apple MacOS X Configurations:
+ #  -------- ---- -------- ---------------
+ #
+-#  RELEASE = [ medium intel pc iokit mach_pe mach mach_kdp config_serial_kdp event vol hd pst gdb fixpri simple_clock mkernserv uxpr kernstack ipc_compat ipc_debug fb mk30 mk30_i386 hibernation config_sleep crypto config_dtrace config_mca config_vmx config_counters ]
++#  RELEASE = [ medium intel pc iokit mach_pe mach mach_kdp config_serial_kdp event vol hd pst gdb fixpri simple_clock mkernserv uxpr kernstack ipc_compat ipc_debug fb mk30 mk30_i386 hibernation config_sleep crypto config_mca config_vmx config_counters ]
+ #  DEBUG= [ RELEASE osf_debug debug mach_assert ]
+ #  PROFILE = [ RELEASE profile ]
+ #
+diff --git a/osfmk/i386/commpage/cpu_number.s b/osfmk/i386/commpage/cpu_number.s
+index d86b13b..84cd5f9 100644
+--- a/osfmk/i386/commpage/cpu_number.s
++++ b/osfmk/i386/commpage/cpu_number.s
+@@ -68,7 +68,7 @@ COMMPAGE_FUNCTION_START(cpu_number_64, 64, 4)
+ 	sub	$16,%rsp		// space to read IDTR
+ 
+ 	sidt	(%rsp)			// store limit:base on stack
+-	movw	(%rsp), %rax		// get limit
++	movzwl	(%rsp), %eax		// get limit
+ 	and	$0xfff, %rax		// mask off lower 12 bits to return
+ 
+ 	mov	%rbp,%rsp
 diff --git a/osfmk/i386/endian.h b/osfmk/i386/endian.h
 index 88fbc2c..a126b1f 100644
 --- a/osfmk/i386/endian.h
@@ -85,3 +280,333 @@ index 88fbc2c..a126b1f 100644
  	return (w);	/* zero-extend for compat */
  }
  #endif
+diff --git a/osfmk/i386/start.s b/osfmk/i386/start.s
+index b0ba811..ba47901 100644
+--- a/osfmk/i386/start.s
++++ b/osfmk/i386/start.s
+@@ -82,7 +82,7 @@ EXT(low_intstack):
+ 	.globl  EXT(gIOHibernateRestoreStack)
+ EXT(gIOHibernateRestoreStack):
+ 
+-	.set	., .+INTSTACK_SIZE
++	.space INTSTACK_SIZE
+ 
+ 	.globl	EXT(low_eintstack)
+ EXT(low_eintstack:)
+@@ -110,7 +110,7 @@ LEXT(gdtptr)
+ 	.align	12
+ 	.globl	EXT(df_task_stack)
+ EXT(df_task_stack):
+-	.set	., .+INTSTACK_SIZE
++	.space INTSTACK_SIZE
+ 	.globl	EXT(df_task_stack_end)
+ EXT(df_task_stack_end):
+ 
+@@ -121,7 +121,7 @@ EXT(df_task_stack_end):
+ 	.align	12
+ 	.globl	EXT(mc_task_stack)
+ EXT(mc_task_stack):
+-	.set	., .+INTSTACK_SIZE
++	.space INTSTACK_SIZE
+ 	.globl	EXT(mc_task_stack_end)
+ EXT(mc_task_stack_end):
+ 
+@@ -132,7 +132,7 @@ EXT(mc_task_stack_end):
+ 	.align	12
+ 	.globl	EXT(db_stack_store)
+ EXT(db_stack_store):
+-	.set	., .+(INTSTACK_SIZE*MAX_CPUS)
++	.space (INTSTACK_SIZE*MAX_CPUS)
+ 
+ /*
+  * Stack for last-ditch debugger task for each processor.
+@@ -140,7 +140,7 @@ EXT(db_stack_store):
+ 	.align	12
+ 	.globl	EXT(db_task_stack_store)
+ EXT(db_task_stack_store):
+-	.set	., .+(INTSTACK_SIZE*MAX_CPUS)
++	.space (INTSTACK_SIZE*MAX_CPUS)
+ 
+ /*
+  * per-processor kernel debugger stacks
+@@ -148,7 +148,7 @@ EXT(db_task_stack_store):
+         .align  ALIGN
+         .globl  EXT(kgdb_stack_store)
+ EXT(kgdb_stack_store):
+-        .set    ., .+(INTSTACK_SIZE*MAX_CPUS)
++        .space (INTSTACK_SIZE*MAX_CPUS)
+ #endif	/* MACH_KDB */
+ 
+ 
+diff --git a/osfmk/ipc/mach_msg.c b/osfmk/ipc/mach_msg.c
+index 8137915..a540b05 100644
+--- a/osfmk/ipc/mach_msg.c
++++ b/osfmk/ipc/mach_msg.c
+@@ -631,3 +631,13 @@ msg_receive_error(
+ 	else 
+ 		return(MACH_MSG_SUCCESS);
+ }
++
++/*
++ * libxnu: MIG from bootstrap_cmds-138 emits calls to mach_msg_destroy_from_kernel() in kernel-side
++ * user stubs; the 10.6 kernel has no such function. Error path only: the reply is dropped.
++ */
++void
++mach_msg_destroy_from_kernel(mach_msg_header_t *msg)
++{
++	(void)msg;
++}
+diff --git a/osfmk/mach/machine.h b/osfmk/mach/machine.h
+index d209fa2..aa3d2cf 100644
+--- a/osfmk/mach/machine.h
++++ b/osfmk/mach/machine.h
+@@ -370,6 +370,7 @@ __END_DECLS
+ #define CPUFAMILY_INTEL_PENRYN		0x78ea4fbc
+ #define CPUFAMILY_INTEL_NEHALEM		0x6b5a4cd2
+ #define CPUFAMILY_INTEL_WESTMERE	0x573b5eec
++#define CPUFAMILY_INTEL_SANDYBRIDGE	0x5490b78c
+ #define CPUFAMILY_ARM_9			0xe73283ae
+ #define CPUFAMILY_ARM_11		0x8ff620d8
+ #define CPUFAMILY_ARM_XSCALE		0x53b005f5
+diff --git a/osfmk/ppc/aligned_data.s b/osfmk/ppc/aligned_data.s
+index 1777b57..32d965c 100644
+--- a/osfmk/ppc/aligned_data.s
++++ b/osfmk/ppc/aligned_data.s
+@@ -37,7 +37,7 @@
+  *				.globl	area-name
+  *				.align 	power-of-two
+  *		area-name:
+- *				.set	.,.+size-in-bytes
++ *				.space size-in-bytes
+  *
+  *		So long as I'm being pedantic, always make sure that the most aligned,
+  *		i.e., the largest power-of-twos, are first and then descend to the smallest.
+@@ -74,7 +74,7 @@ EXT(BootProcInfo):									; Per processor data area
+ 		.globl	EXT(kernel_pmap_store)				; This is the kernel_pmap
+ 		.align	8
+ EXT(kernel_pmap_store):
+-		.set	.,.+pmapSize
++		.space pmapSize
+ 
+ 
+ /*		256-byte aligned areas */
+@@ -82,24 +82,24 @@ EXT(kernel_pmap_store):
+ 		.globl	EXT(GratefulDebWork)
+ 		.align	8
+ EXT(GratefulDebWork):								; Enough for 2 rows of 8 chars of 16-pixel wide 32-bit pixels and a 256 byte work area
+-		.set	.,.+2560
++		.space 2560
+ 
+ 		.globl	debstash
+ 		.align	8
+ debstash:
+-		.set	.,.+256
++		.space 256
+ 
+ /*		128-byte aligned areas */
+ 
+ 		.globl	EXT(mapCtl)
+ 		.align	7
+ EXT(mapCtl):
+-		.set	.,.+mapcsize
++		.space mapcsize
+ 
+ 		.globl	fwdisplock
+ 		.align	7
+ fwdisplock:
+-		.set	.,.+128
++		.space 128
+ 
+ 		.globl	EXT(free_mappings)
+ 		.align	7
+@@ -124,7 +124,7 @@ EXT(NMIss):
+ 		.globl	EXT(dbvecs)
+ 		.align	5
+ EXT(dbvecs):
+-		.set	.,.+(33*16)
++		.space (33*16)
+ 
+ 		.globl	hexfont
+ 		.align	5
+@@ -167,12 +167,12 @@ EXT(DebugWork):
+     	.globl  EXT(dbfloats)
+ 		.align	3
+ EXT(dbfloats):
+-		.set	.,.+(33*8)
++		.space (33*8)
+ 
+ 		.globl  EXT(dbspecrs)
+ 		.align	3
+ EXT(dbspecrs):
+-		.set	.,.+(336*4)
++		.space (336*4)
+ 
+ /*
+  *		Boot processor Interrupt and debug stacks go here.
+@@ -188,7 +188,7 @@ EXT(intstack):
+ 	 	.globl  EXT(gIOHibernateRestoreStack)
+ EXT(gIOHibernateRestoreStack):
+ 
+-		.set	.,.+INTSTACK_SIZE
++		.space INTSTACK_SIZE
+ 
+ 	 	.globl  EXT(gIOHibernateRestoreStackEnd)
+ EXT(gIOHibernateRestoreStackEnd):
+@@ -202,7 +202,7 @@ EXT(gIOHibernateRestoreStackEnd):
+ 
+     	.globl  EXT(debstack)
+ EXT(debstack):
+-		.set	., .+KERNEL_STACK_SIZE
++		.space KERNEL_STACK_SIZE
+ 
+ 		.section __DATA, __data
+ 
+diff --git a/osfmk/ppc/lowmem_vectors.s b/osfmk/ppc/lowmem_vectors.s
+index 5e2893d..691f28b 100644
+--- a/osfmk/ppc/lowmem_vectors.s
++++ b/osfmk/ppc/lowmem_vectors.s
+@@ -3734,7 +3734,7 @@ EXT(trcWork):
+ 			.globl	EXT(saveanchor)
+ 
+ EXT(saveanchor):									; 5100 saveanchor
+-			.set	.,.+SVsize
++			.space SVsize
+ 			
+ 			.long	0								; 5140 reserved
+ 			.long	0								; 5144 reserved
+diff --git a/osfmk/vm/vm_fault.c b/osfmk/vm/vm_fault.c
+index a36714b..f259f3e 100644
+--- a/osfmk/vm/vm_fault.c
++++ b/osfmk/vm/vm_fault.c
+@@ -89,7 +89,9 @@
+ #include <kern/zalloc.h>
+ #include <kern/misc_protos.h>
+ 
++#if defined(__ppc__)
+ #include <ppc/proc_reg.h>
++#endif
+ 
+ #include <vm/vm_fault.h>
+ #include <vm/vm_map.h>
+diff --git a/osfmk/vm/vm_map.c b/osfmk/vm/vm_map.c
+index 68fece8..f454df5 100644
+--- a/osfmk/vm/vm_map.c
++++ b/osfmk/vm/vm_map.c
+@@ -103,7 +103,9 @@
+ #include <vm/vm_purgeable_internal.h>
+ 
+ #ifdef ppc
++#if defined(__ppc__)
+ #include <ppc/mappings.h>
++#endif
+ #endif /* ppc */
+ 
+ #include <vm/vm_protos.h>
+diff --git a/osfmk/vm/vm_resident.c b/osfmk/vm/vm_resident.c
+index 979c816..f92eea4 100644
+--- a/osfmk/vm/vm_resident.c
++++ b/osfmk/vm/vm_resident.c
+@@ -85,7 +85,9 @@
+ #include <kern/misc_protos.h>
+ #include <zone_debug.h>
+ #include <vm/cpm.h>
++#if defined(__ppc__)
+ #include <ppc/mappings.h>		/* (BRINGUP) */
++#endif
+ #include <pexpert/pexpert.h>	/* (BRINGUP) */
+ 
+ #include <vm/vm_protos.h>
+diff --git a/osfmk/x86_64/bzero.s b/osfmk/x86_64/bzero.s
+index cb24263..201d378 100644
+--- a/osfmk/x86_64/bzero.s
++++ b/osfmk/x86_64/bzero.s
+@@ -100,3 +100,9 @@ ENTRY(bzero)
+ 	rep
+ 	stosb
+ 	ret
++
++/* libxnu: modern clang lowers zeroing memset() to ___bzero; alias it to bzero. */
++	.text
++	.globl	___bzero
++___bzero:
++	jmp	_bzero
+diff --git a/osfmk/x86_64/idt64.s b/osfmk/x86_64/idt64.s
+index a4ca1ce..c009f5a 100644
+--- a/osfmk/x86_64/idt64.s
++++ b/osfmk/x86_64/idt64.s
+@@ -562,7 +562,7 @@ EXT(ret32_set_gs):
+ 
+ 	/* pop compat frame + trapno, trapfn and error */	
+ 	add	$(ISC32_OFFSET)+8+8+8, %rsp
+-        cmp	$(SYSENTER_CS),ISF64_CS-8-8-8(%rsp)
++        cmpl	$(SYSENTER_CS),ISF64_CS-8-8-8(%rsp)
+ 					/* test for fast entry/exit */
+         je      L_fast_exit
+ EXT(ret32_iret):
+@@ -892,7 +892,7 @@ trap_check_kernel_exit:
+ 
+ 	leaq	EXT(idt64_unix_scall_copy_args)(%rip), %rax
+ 	cmp	%rax, 24+8(%rsp)
+-	add	$(ISF64_SIZE)+8, (%rsp)
++	addq	$(ISF64_SIZE)+8, (%rsp)
+ 	je	L_copy_args_continue
+ 
+ 	pop %rax
+diff --git a/osfmk/x86_64/start.s b/osfmk/x86_64/start.s
+index fd0b849..63499c5 100644
+--- a/osfmk/x86_64/start.s
++++ b/osfmk/x86_64/start.s
+@@ -84,7 +84,7 @@ EXT(low_intstack):
+ 	.globl  EXT(gIOHibernateRestoreStack)
+ EXT(gIOHibernateRestoreStack):
+ 
+-	.set	., .+INTSTACK_SIZE
++	.space INTSTACK_SIZE
+ 
+ 	.globl	EXT(low_eintstack)
+ EXT(low_eintstack:)
+@@ -101,7 +101,7 @@ EXT(gIOHibernateRestoreStackEnd):
+ 	.align	12
+ 	.globl	EXT(df_task_stack)
+ EXT(df_task_stack):
+-	.set	., .+INTSTACK_SIZE
++	.space INTSTACK_SIZE
+ 	.globl	EXT(df_task_stack_end)
+ EXT(df_task_stack_end):
+ 
+@@ -112,7 +112,7 @@ EXT(df_task_stack_end):
+ 	.align	12
+ 	.globl	EXT(mc_task_stack)
+ EXT(mc_task_stack):
+-	.set	., .+INTSTACK_SIZE
++	.space INTSTACK_SIZE
+ 	.globl	EXT(mc_task_stack_end)
+ EXT(mc_task_stack_end):
+ 
+@@ -124,7 +124,7 @@ EXT(mc_task_stack_end):
+ 	.align	12
+ 	.globl	EXT(db_stack_store)
+ EXT(db_stack_store):
+-	.set	., .+(INTSTACK_SIZE*MAX_CPUS)
++	.space (INTSTACK_SIZE*MAX_CPUS)
+ 
+ /*
+  * Stack for last-ditch debugger task for each processor.
+@@ -132,7 +132,7 @@ EXT(db_stack_store):
+ 	.align	12
+ 	.globl	EXT(db_task_stack_store)
+ EXT(db_task_stack_store):
+-	.set	., .+(INTSTACK_SIZE*MAX_CPUS)
++	.space (INTSTACK_SIZE*MAX_CPUS)
+ 
+ /*
+  * per-processor kernel debugger stacks
+@@ -140,7 +140,7 @@ EXT(db_task_stack_store):
+ 	.align  ALIGN
+ 	.globl  EXT(kgdb_stack_store)
+ EXT(kgdb_stack_store):
+-	.set    ., .+(INTSTACK_SIZE*MAX_CPUS)
++	.space (INTSTACK_SIZE*MAX_CPUS)
+ #endif	/* MACH_KDB */
+ 
+ /*

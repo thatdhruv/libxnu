@@ -22,11 +22,13 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
    - `docker/setup-old-tools.sh` (run inside it) builds MIG, kextsymboltool, setsegname and `config`, and installs shims
      for macOS-only tools (xcrun, sysctl, md, decomment, ctf*, vers_string). Apple source for these is fetched, not stored.
    - `scripts/build-xnu-old.sh SRC ARCH CONFIG` runs the old-style XNU makefiles.
-   - `xnu-1504.15.3` (10.6) x86_64 RELEASE: configures and compiles ~500 objects. It does NOT link yet. Known open
-     errors: `kern_malloc.c` variable-length array in a struct, a duplicate dtrace probe symbol in `kern_exec.c`,
-     `CPUFAMILY_INTEL_SANDYBRIDGE` not found in `cpuid.c` (header search order), and ppc headers pulled in by
-     `vm_resident.c`. `patches/xnu-1504/` holds the fixes so far. The makefile loop hides failures behind exit 0, so
-     check the log for `error:`, not the exit status.
+   - `xnu-1504.15.3` (10.6) x86_64 RELEASE: **builds and links** a Mach-O x86_64 `mach_kernel` (5.2 MB, `_i386_init` present).
+     It has not been booted yet (step 3), so treat it as unverified. `patches/xnu-1504/0001-modern-clang-build-fixes.patch`
+     is needed (27 files). Main changes: DTrace disabled, `ntohs` via `__builtin_bswap16`, old assembler directives
+     (`.set ., .+N` to `.space`, explicit suffixes), PPC headers guarded, VLA-in-struct fixes, a missing
+     `CPUFAMILY_INTEL_SANDYBRIDGE`, a `mach_msg_destroy_from_kernel` stub (newer MIG emits it), a `__cxa_atexit` stub and a
+     `___bzero` alias (modern clang). The compiler shim adds `-fgnu89-inline -mmacosx-version-min=10.6 -Wno-error`.
+     CTF tools are stubs, so there is no CTF data. The makefiles hide failures behind exit 0: check the log for `error:`.
 3. [ ] Boot built kernels under QEMU/KVM to verify them.
 4. [ ] Research spike: hosting XNU as a module in x86_64 Linux (go/no-go decision after).
 
