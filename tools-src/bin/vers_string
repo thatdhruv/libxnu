@@ -1,0 +1,3 @@
+#!/bin/bash
+# libxnu: stand-in for Apple vers_string: prints a version tag for a tool name
+echo "$1-1"

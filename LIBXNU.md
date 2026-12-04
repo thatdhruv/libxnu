@@ -17,9 +17,16 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
 
 ## Roadmap
 1. [x] Fork, manifest, fetch script.
-2. [~] Containerised build toolchain. `docker/Dockerfile.toolchain` builds an osxcross image (clang, cctools-port, macOS SDK);
-   `libxnu-toolchain:10.13` builds and emits Mach-O i386 and x86_64 objects. Still missing for a full XNU build: MIG,
-   ctfconvert/ctfmerge, kextsymboltool and the per-version patches. Nothing from XNU has been compiled yet.
+2. [~] Containerised build toolchain and a first XNU build.
+   - `docker/Dockerfile.toolchain` builds the osxcross image (clang, cctools-port, macOS SDK).
+   - `docker/setup-old-tools.sh` (run inside it) builds MIG, kextsymboltool, setsegname and `config`, and installs shims
+     for macOS-only tools (xcrun, sysctl, md, decomment, ctf*, vers_string). Apple source for these is fetched, not stored.
+   - `scripts/build-xnu-old.sh SRC ARCH CONFIG` runs the old-style XNU makefiles.
+   - `xnu-1504.15.3` (10.6) x86_64 RELEASE: configures and compiles ~500 objects. It does NOT link yet. Known open
+     errors: `kern_malloc.c` variable-length array in a struct, a duplicate dtrace probe symbol in `kern_exec.c`,
+     `CPUFAMILY_INTEL_SANDYBRIDGE` not found in `cpuid.c` (header search order), and ppc headers pulled in by
+     `vm_resident.c`. `patches/xnu-1504/` holds the fixes so far. The makefile loop hides failures behind exit 0, so
+     check the log for `error:`, not the exit status.
 3. [ ] Boot built kernels under QEMU/KVM to verify them.
 4. [ ] Research spike: hosting XNU as a module in x86_64 Linux (go/no-go decision after).
 

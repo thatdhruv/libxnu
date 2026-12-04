@@ -1,0 +1,3 @@
+#!/bin/bash
+# libxnu: macOS sysctl shim (only hw.logicalcpu is needed by XNU makefiles)
+[ "$2" = hw.logicalcpu ] || [ "$1" = hw.logicalcpu ] && nproc || exit 1

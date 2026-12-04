@@ -1,0 +1,3 @@
+#!/bin/bash
+# relpath FROM TO  (Apple's: relative path from FROM to TO)
+exec realpath -m --relative-to="$1" "${2:-.}"

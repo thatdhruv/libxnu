@@ -1,0 +1,24 @@
+#!/bin/bash
+# libxnu: minimal xcrun for Linux. Handles `xcrun [-verbose] [-log] -sdk X (-find TOOL | TOOL ARGS...)`.
+P=x86_64-apple-darwin17
+find=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    -verbose|-log) shift;;
+    -sdk|--sdk) shift 2;;
+    -find|--find) find=1; shift;;
+    *) break;;
+  esac
+done
+tool=$1; shift || true
+case $tool in
+  cc|clang|gcc) real=$P-clang;;
+  c++|g++|clang++) real=$P-clang++;;
+  strip|lipo|libtool|nm|dsymutil|ar|ranlib|otool|ld|install_name_tool|nmedit) real=$P-$tool;;
+  *) real=$tool;;
+esac
+path=$(command -v "$real") || { echo "xcrun: cannot find $tool" >&2; exit 1; }
+if [ $find = 1 ]; then echo "$path"; else
+  case $tool in cc|clang|gcc|c++|g++|clang++) extra="-Wno-error -w -Wno-everything";; *) extra=;; esac
+  exec "$path" "$@" $extra
+fi

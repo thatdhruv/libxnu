@@ -1,0 +1,5 @@
+#!/bin/bash
+# ctfmerge ... -o OUT INPUT...: no CTF on Linux; keep the build going by copying the first input if one is named.
+out=; ins=()
+while [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2;; -*) shift;; *) ins+=("$1"); shift;; esac; done
+[ -n "$out" ] && [ ${#ins[@]} -gt 0 ] && cp "${ins[0]}" "$out"; exit 0

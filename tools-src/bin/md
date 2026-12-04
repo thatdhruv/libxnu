@@ -1,0 +1,3 @@
+#!/bin/bash
+# libxnu stub for Apple's /usr/bin/md (makedepend); XNU only needs it when dependency files are wanted.
+exit 0

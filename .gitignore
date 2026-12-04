@@ -3,3 +3,6 @@
 __pycache__/
 src/
 out/
+tools-src/*
+!tools-src/bin/
+!tools-src/shim/

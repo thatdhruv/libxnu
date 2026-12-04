@@ -1,0 +1,87 @@
+diff --git a/bsd/security/audit/audit_bsd.c b/bsd/security/audit/audit_bsd.c
+index fdae0d7..797a300 100644
+--- a/bsd/security/audit/audit_bsd.c
++++ b/bsd/security/audit/audit_bsd.c
+@@ -174,11 +174,8 @@ _audit_malloc(size_t size, au_malloc_type_t *type, int flags, const char *fn)
+ _audit_malloc(size_t size, au_malloc_type_t *type, int flags)
+ #endif
+ {
+-	union {
+-	    struct mhdr	hdr;
+-	    char mem[size + sizeof (struct mhdr)];
+-	} *mem;
+-	size_t	memsize = sizeof (*mem);
++	struct mhdr *mem;
++	size_t	memsize = size + sizeof (struct mhdr);
+ 
+ 	if (size == 0)
+ 		return (NULL);
+@@ -191,11 +188,11 @@ _audit_malloc(size_t size, au_malloc_type_t *type, int flags)
+ 	}
+ 	if (mem == NULL)
+ 		return (NULL);
+-	mem->hdr.mh_size = memsize;
+-	mem->hdr.mh_type = type;
+-	mem->hdr.mh_magic = AUDIT_MHMAGIC;
++	mem->mh_size = memsize;
++	mem->mh_type = type;
++	mem->mh_magic = AUDIT_MHMAGIC;
+ 	if (flags & M_ZERO)
+-		memset(mem->hdr.mh_data, 0, size);
++		memset(mem->mh_data, 0, size);
+ #if AUDIT_MALLOC_DEBUG
+ 	if (type != NULL && type->mt_type < NUM_MALLOC_TYPES) {
+ 		OSAddAtomic64(memsize, &type->mt_size);
+@@ -206,7 +203,7 @@ _audit_malloc(size_t size, au_malloc_type_t *type, int flags)
+ 		audit_malloc_types[type->mt_type] = type;
+ 	}
+ #endif /* AUDIT_MALLOC_DEBUG */
+-	return (mem->hdr.mh_data);
++	return (mem->mh_data);
+ }
+ 
+ /*
+diff --git a/iokit/Kernel/IODMAController.cpp b/iokit/Kernel/IODMAController.cpp
+index 33a54dc..b4bf319 100644
+--- a/iokit/Kernel/IODMAController.cpp
++++ b/iokit/Kernel/IODMAController.cpp
+@@ -50,9 +50,9 @@ IODMAController *IODMAController::getController(IOService *provider, UInt32 dmaI
+   
+   // Find the name of the parent dma controller
+   dmaParentData = OSDynamicCast(OSData, provider->getProperty("dma-parent"));
+-  if (dmaParentData == 0) return false;
++  if (dmaParentData == 0) return 0;
+   dmaParentName = createControllerName(*(UInt32 *)dmaParentData->getBytesNoCopy());
+-  if (dmaParentName == 0) return false;
++  if (dmaParentName == 0) return 0;
+   
+   // Wait for the parent dma controller
+   dmaController = OSDynamicCast(IODMAController, IOService::waitForService(IOService::nameMatching(dmaParentName)));
+diff --git a/iokit/Kernel/IOMemoryDescriptor.cpp b/iokit/Kernel/IOMemoryDescriptor.cpp
+index a46021e..a25603d 100644
+--- a/iokit/Kernel/IOMemoryDescriptor.cpp
++++ b/iokit/Kernel/IOMemoryDescriptor.cpp
+@@ -172,8 +172,8 @@ struct ioGMDData {
+     // align arrays to 8 bytes so following macros work
+     unsigned int fPad;
+ #endif
+-    upl_page_info_t fPageList[];
+-    ioPLBlock fBlocks[];
++    upl_page_info_t fPageList[1];
++    ioPLBlock fBlocks[1];
+ };
+ 
+ #define getDataP(osd)	((ioGMDData *) (osd)->getBytesNoCopy())
+diff --git a/osfmk/i386/endian.h b/osfmk/i386/endian.h
+index 88fbc2c..a126b1f 100644
+--- a/osfmk/i386/endian.h
++++ b/osfmk/i386/endian.h
+@@ -56,7 +56,7 @@ unsigned short
+ ntohs(unsigned short w_int)
+ {
+ 	register unsigned short w = w_int;
+-	__asm__ volatile("xchgb	%h1,%b1" : "=q" (w) : "0" (w));
++	w = __builtin_bswap16(w);
+ 	return (w);	/* zero-extend for compat */
+ }
+ #endif
