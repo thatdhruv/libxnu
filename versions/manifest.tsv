@@ -1,0 +1,25 @@
+# id	macos	xnu_tag_prefix	archs	notes
+# Prefixes come from memory of Apple's release tables and are NOT yet verified per release.
+# libxnu-fetch.sh resolves the newest tag matching the prefix. Check each with `scripts/libxnu-fetch.sh --list ID`.
+10.0	10.0	xnu-123.	ppc	Cheetah
+10.1	10.1	xnu-201.	ppc	Puma
+10.2	10.2	xnu-344.	ppc	Jaguar
+10.3	10.3	xnu-517.	ppc	Panther
+10.4	10.4	xnu-792.	ppc,i386	Tiger
+10.5	10.5	xnu-1228.	ppc,i386,x86_64	Leopard
+10.6	10.6	xnu-1504.	i386,x86_64	Snow Leopard; xnu-1456.* is 10.6.0
+10.7	10.7	xnu-1699.	i386,x86_64	Lion
+10.8	10.8	xnu-2050.	x86_64	Mountain Lion
+10.9	10.9	xnu-2422.	x86_64	Mavericks
+10.10	10.10	xnu-2782.	x86_64	Yosemite
+10.11	10.11	xnu-3248.	x86_64	El Capitan
+10.12	10.12	xnu-3789.	x86_64	Sierra
+10.13	10.13	xnu-4570.	x86_64	High Sierra
+10.14	10.14	xnu-4903.	x86_64	Mojave
+10.15	10.15	xnu-6153.	x86_64	Catalina
+11	11	xnu-7195.	x86_64,arm64	Big Sur
+12	12	xnu-8020.	x86_64,arm64	Monterey
+13	13	xnu-8792.	x86_64,arm64	Ventura
+14	14	xnu-10002.	x86_64,arm64	Sonoma
+15	15	xnu-11215.	x86_64,arm64	Sequoia
+26	26	xnu-12377.	x86_64,arm64	current; upstream xnulinux targets xnu-12377.121.6
