@@ -17,7 +17,9 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
 
 ## Roadmap
 1. [x] Fork, manifest, fetch script.
-2. [ ] Containerised build toolchain; build one old (10.6) and one current kernel.
+2. [~] Containerised build toolchain. `docker/Dockerfile.toolchain` builds an osxcross image (clang, cctools-port, macOS SDK);
+   `libxnu-toolchain:10.13` builds and emits Mach-O i386 and x86_64 objects. Still missing for a full XNU build: MIG,
+   ctfconvert/ctfmerge, kextsymboltool and the per-version patches. Nothing from XNU has been compiled yet.
 3. [ ] Boot built kernels under QEMU/KVM to verify them.
 4. [ ] Research spike: hosting XNU as a module in x86_64 Linux (go/no-go decision after).
 
