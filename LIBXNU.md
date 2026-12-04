@@ -67,6 +67,11 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      no `-Werror`/`-freorder-blocks`, `-std=gnu++98`, AES `movzx` sizes, `cmpq`, `__cxa_atexit`, gawk escape, kxld
      attribute comma), plus 0002 and 0004 shared with 1504. Build with `scripts/docker-build-old.sh src/xnu-1699.32.7`
      (installs the tool shims in the container first; set `HOST_CC=gcc` etc. because `xcrun -find cc` is the cross compiler).
+   - **10.8 (xnu-2050.48.11) builds and boots too** (Darwin 12.5.0, same root-device wait). `patches/xnu-2050/0001` is
+     the 10.7 set re-cut for this tree plus: `compute_pageout_gc_throttle(void *)` prototype, `aligned(64)` in `gdt.c`
+     (`CPU_CACHE_SIZE` not visible), `movw` for segment-register moves in `idt64.s`; the build also needs
+     `SHELL=/bin/bash` (the `$[ ]` arithmetic that places `__HIB` is not dash-compatible), which `docker-build-old.sh`
+     now passes. `scripts/build-xnu-old.sh` links `decomment` and `md` for 10.8's SETUP.
 4. [ ] Research spike: hosting XNU as a module in x86_64 Linux (go/no-go decision after).
 
 Upstream xnulinux docs and scripts are unchanged and remain arm64-only. Add upstream with
