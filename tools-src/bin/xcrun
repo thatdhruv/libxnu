@@ -20,6 +20,11 @@ case $tool in
   strip|lipo|libtool|nm|dsymutil|ar|ranlib|otool|ld|install_name_tool|nmedit) real=$P-$tool;;
   *) real=$tool;;
 esac
+if [ "$tool" = mig ] && [ -n "${LIBXNU_MIG_NO_PADEND:-}" ] && [ $find = 0 ]; then
+  # 10.5's mach_msg_*_descriptor_t has no pad_end member (added in 10.6 for K64); newer MIG emits writes to it under KERNEL.
+  path=$(command -v mig); "$path" "$@" || exit $?
+  for a in "$@"; do case $a in *.c|*.h) [ -f "$a" ] && sed -i '/pad_end = 0;/d' "$a";; esac; done; exit 0
+fi
 path=$(command -v "$real") || { echo "xcrun: cannot find $tool" >&2; exit 1; }
 if [ $find = 1 ]; then echo "$path"; else
   case $tool in

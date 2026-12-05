@@ -81,6 +81,18 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      between versions, e.g. `platforms.h` and `setsegname -n`), and the shims grew `installfile`/`install` (BSD flags),
      `gm4`, `ctf_insert`, `codesign_allocate`, `xcrun -show-sdk-*`, and `sysctl hw.physicalcpu/hw.memsize`.
      Clear a tree's `obj/` when switching `config`: make does not re-run it.
+   - **10.5 (xnu-1228.15.4): builds as an i386 kernel; does not boot yet.** `scripts/docker-build-old.sh src/xnu-1228.15.4 I386`
+     gives a 4.7 MB `mach_kernel`. 10.5 has no SETUP/ tools and hard-codes `/usr/bin/*` tools, so `patches/xnu-1228/0001`
+     routes the toolchain through the xcrun shim and sets the install arch to I386 (default was PPC). Other fixes:
+     no `-fapple-kext` (clang rejects it for C++ on i386), `-fcommon`, `-fno-stack-protector`, `.space` for `.set ., .+N`,
+     branch-hint suffixes (`jnz,pn`) removed, `fake_descriptor.offset` no longer a `:32` bitfield, flexible-array and
+     lvalue-cast fixes, and `libkern/gen/libxnu_rt.c` (64-bit division helpers, `atexit`, `__bzero`,
+     `mach_msg_destroy_from_kernel`). `tools-src/libkld-stub.c` replaces Apple's libkld (source not published): kexts
+     cannot be loaded from memory. A MIG filter drops writes to `pad_end` (absent in 10.5's descriptors).
+     Boot status (`arch=i386`): Chameleon loads it and it reaches `PAE enabled`, then faults at the first `sti; int $0xff`
+     (the preemption trap through the hi-memory trampolines, `hi_remap_*`); with 64-bit mode (no `-legacy`) it faults at
+     the start of `flush_tlb64`, the `.code32/.code64` far-jump stubs in `asm64.h`. IDT and trampolines look correct in
+     guest memory, so the cause is still open. `scripts/qemu-tcg-trace.sh` produces the exception log.
 4. [ ] Research spike: hosting XNU as a module in x86_64 Linux (go/no-go decision after).
 
 Upstream xnulinux docs and scripts are unchanged and remain arm64-only. Add upstream with

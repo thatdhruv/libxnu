@@ -1,0 +1,359 @@
+diff --git a/bsd/isofs/cd9660/cd9660_vfsops.c b/bsd/isofs/cd9660/cd9660_vfsops.c
+index acdb699..42f83ad 100644
+--- a/bsd/isofs/cd9660/cd9660_vfsops.c
++++ b/bsd/isofs/cd9660/cd9660_vfsops.c
+@@ -1571,7 +1571,7 @@ DRGetTypeCreatorAndFlags(	struct iso_mnt * theMountPointPtr,
+ 			break;	/* not acceptable - get out! */
+ 
+ 		/* otherwise, step past this SystemUse record */
+-		(char *)myNewAppleExtPtr += (isonum_711(myNewAppleExtPtr->OSULength));
++		myNewAppleExtPtr = (typeof(myNewAppleExtPtr))((char *)myNewAppleExtPtr + isonum_711(myNewAppleExtPtr->OSULength));
+ 		
+ 	} /* end of while loop */
+ 
+diff --git a/bsd/kern/kern_malloc.c b/bsd/kern/kern_malloc.c
+index a1c8f1b..be753c0 100644
+--- a/bsd/kern/kern_malloc.c
++++ b/bsd/kern/kern_malloc.c
+@@ -551,8 +551,8 @@ _MALLOC(
+ 	int		type,
+ 	int		flags)
+ {
+-	MDECL(size)	*mem;
+-	size_t		memsize = sizeof (*mem);
++	struct _mhead *mem;
++	size_t		memsize = size + sizeof (struct _mhead);
+ 
+ 	if (type >= M_LAST)
+ 		panic("_malloc TYPE");
+@@ -568,12 +568,12 @@ _MALLOC(
+ 	if (!mem)
+ 		return (0);
+ 
+-	mem->hdr.mlen = memsize;
++	mem->mlen = memsize;
+ 
+ 	if (flags & M_ZERO)
+-		bzero(mem->hdr.dat, size);
++		bzero(mem->dat, size);
+ 
+-	return  (mem->hdr.dat);
++	return  (mem->dat);
+ }
+ 
+ void
+diff --git a/bsd/sys/linker_set.h b/bsd/sys/linker_set.h
+index 45dd774..e8462d1 100644
+--- a/bsd/sys/linker_set.h
++++ b/bsd/sys/linker_set.h
+@@ -160,9 +160,9 @@ typedef unsigned long  _ls_size_t;
+ #define LINKER_SET_OBJECT_LIMIT(_object, _set)	__linker_set_object_limit(_object, _set)
+ 
+ #define LINKER_SET_OBJECT_FOREACH(_object, _pvar, _set)			\
+-	for ((void **)_pvar = LINKER_SET_OBJECT_BEGIN(_object, _set);		\
++	for (_pvar = (__typeof__(_pvar))LINKER_SET_OBJECT_BEGIN(_object, _set);	\
+      	     (void **)_pvar < LINKER_SET_OBJECT_LIMIT(_object, _set);	\
+-	     ((void **)_pvar)++)
++	     _pvar = (__typeof__(_pvar))((void **)_pvar + 1))
+ 
+ #define LINKER_SET_OBJECT_ITEM(_object, _set, _i)			\
+ 	((LINKER_SET_OBJECT_BEGIN(_object, _set))[_i])
+diff --git a/iokit/Kernel/IOMemoryDescriptor.cpp b/iokit/Kernel/IOMemoryDescriptor.cpp
+index 58e7190..74e723c 100644
+--- a/iokit/Kernel/IOMemoryDescriptor.cpp
++++ b/iokit/Kernel/IOMemoryDescriptor.cpp
+@@ -226,8 +226,8 @@ struct ioPLBlock {
+ struct ioGMDData {
+     IOMapper *fMapper;
+     unsigned int fPageCnt;
+-    upl_page_info_t fPageList[];
+-    ioPLBlock fBlocks[];
++    upl_page_info_t fPageList[1];
++    ioPLBlock fBlocks[1];
+ };
+ 
+ #define getDataP(osd)	((ioGMDData *) (osd)->getBytesNoCopy())
+diff --git a/libkern/conf/files b/libkern/conf/files
+index f1c59a5..c0d54b7 100644
+--- a/libkern/conf/files
++++ b/libkern/conf/files
+@@ -12,6 +12,7 @@ OPTIONS/zlib						optional zlib
+ 
+ libkern/gen/OSAtomicOperations.c			standard
+ libkern/gen/OSDebug.cpp					standard
++libkern/gen/libxnu_rt.c					standard
+ 
+ libkern/c++/OSMetaClass.cpp				optional libkerncpp
+ libkern/c++/OSObject.cpp				optional libkerncpp
+diff --git a/libkern/gen/libxnu_rt.c b/libkern/gen/libxnu_rt.c
+new file mode 100644
+index 0000000..4eaf36c
+--- /dev/null
++++ b/libkern/gen/libxnu_rt.c
+@@ -0,0 +1,42 @@
++/*
++ * libxnu: runtime support the 2008 toolchain got from libgcc/crt, for building this i386 kernel with modern clang.
++ * - 64-bit division helpers (shift-subtract; slow but only used by cold paths and tick maths)
++ * - atexit(): clang registers static destructors with it on i386; the kernel never runs them
++ * - mach_msg_destroy_from_kernel(): newer MIG emits calls to it in kernel-side user stubs (error path only)
++ */
++typedef unsigned long long u64;
++typedef long long s64;
++
++static u64 udivmod(u64 n, u64 d, u64 *rem)
++{
++	u64 q = 0, r = 0;
++	int i;
++	if (d == 0) { if (rem) *rem = n; return ~0ULL; }
++	for (i = 63; i >= 0; i--) {
++		r = (r << 1) | ((n >> i) & 1);
++		if (r >= d) { r -= d; q |= 1ULL << i; }
++	}
++	if (rem) *rem = r;
++	return q;
++}
++u64 __udivdi3(u64 n, u64 d) { return udivmod(n, d, 0); }
++u64 __umoddi3(u64 n, u64 d) { u64 r; udivmod(n, d, &r); return r; }
++s64 __divdi3(s64 n, s64 d)
++{
++	int neg = (n < 0) ^ (d < 0);
++	u64 q = udivmod(n < 0 ? -(u64)n : (u64)n, d < 0 ? -(u64)d : (u64)d, 0);
++	return neg ? -(s64)q : (s64)q;
++}
++s64 __moddi3(s64 n, s64 d)
++{
++	u64 r; udivmod(n < 0 ? -(u64)n : (u64)n, d < 0 ? -(u64)d : (u64)d, &r);
++	return n < 0 ? -(s64)r : (s64)r;
++}
++
++int atexit(void (*func)(void)) { (void)func; return 0; }
++
++void mach_msg_destroy_from_kernel(void *msg) { (void)msg; }
++
++/* the compiler lowers bzero() to ___bzero() (the C name __bzero) on Darwin; osfmk/i386 only defines _bzero */
++extern void bzero(void *, unsigned long);
++void __bzero(void *p, unsigned long n) { bzero(p, n); }
+diff --git a/makedefs/MakeInc.cmd b/makedefs/MakeInc.cmd
+index 1fa58a0..0f02461 100644
+--- a/makedefs/MakeInc.cmd
++++ b/makedefs/MakeInc.cmd
+@@ -1,7 +1,13 @@
+ #
+ # Commands for the build environment
+ #
+-MIG =  $(NEXT_ROOT)/usr/bin/mig
++# libxnu: resolve the toolchain through xcrun (the Linux shim maps cc/g++/mig/strip/lipo/unifdef to osxcross)
++XCRUN = /usr/bin/xcrun
++SDKROOT ?= /
++CC := $(XCRUN) -sdk $(SDKROOT) cc
++CXX := $(XCRUN) -sdk $(SDKROOT) g++
++MIG := LIBXNU_MIG_NO_PADEND=1 $(XCRUN) -sdk $(SDKROOT) mig
++export MIGCC := $(shell $(XCRUN) -sdk $(SDKROOT) -find cc)
+ 
+ MD=     /usr/bin/md
+ 
+@@ -14,15 +20,15 @@ FIND = /usr/bin/find
+ INSTALL = /usr/bin/install
+ 
+ TAR = /usr/bin/gnutar
+-STRIP = /usr/bin/strip
+-LIPO = /usr/bin/lipo
++STRIP = $(XCRUN) -sdk $(SDKROOT) strip
++LIPO = $(XCRUN) -sdk $(SDKROOT) lipo
+ 
+ BASENAME = /usr/bin/basename
+-export RELPATH = $(NEXT_ROOT)/usr/local/bin/relpath
++export RELPATH = /usr/local/bin/relpath
+ TR = /usr/bin/tr
+-SEG_HACK = $(NEXT_ROOT)/usr/local/bin/seg_hack
++SEG_HACK = $(XCRUN) -sdk $(SDKROOT) setsegname
+ 
+-UNIFDEF   = /usr/bin/unifdef
++UNIFDEF   = $(XCRUN) -sdk $(SDKROOT) unifdef
+ DECOMMENT = /usr/local/bin/decomment
+ 
+ DSYMUTIL = /usr/bin/dsymutil
+diff --git a/makedefs/MakeInc.def b/makedefs/MakeInc.def
+index c4b6c21..4a61ec3 100644
+--- a/makedefs/MakeInc.def
++++ b/makedefs/MakeInc.def
+@@ -142,7 +142,7 @@ export INSTALL_ARCHS 	= $(strip $(foreach my_config, $(SUPPORTED_ARCH_CONFIGS),
+ export INSTALL_ARCHS_LC := $(shell printf "%s" "$(INSTALL_ARCHS)" | $(TR) A-Z a-z)
+ endif
+ 
+-export INSTALL_ARCH_DEFAULT	= PPC
++export INSTALL_ARCH_DEFAULT	= I386  # libxnu: Intel only (was PPC)
+ 
+ #
+ # Standard defines list
+@@ -215,7 +215,7 @@ export DSYMBUILDDIR = ./Contents/Resources/DWARF/
+ # We must not use -fno-keep-inline-functions, or it will remove the dtrace
+ # probes from the kernel.
+ #
+-export CFLAGS_GEN = -static $(DEBUG_CFLAGS) -nostdinc -nostdlib \
++export CFLAGS_GEN = -w -fcommon -fno-stack-protector -Wno-implicit-function-declaration -Wno-int-conversion -Wno-incompatible-function-pointer-types -static $(DEBUG_CFLAGS) -nostdinc -nostdlib \
+ 	-fno-builtin -finline -msoft-float \
+ 	-fsigned-bitfields $(OTHER_CFLAGS)
+ 
+@@ -278,11 +278,10 @@ export CFLAGS 	= $(CFLAGS_GEN) \
+ 		  $($(addsuffix $(ARCH_CONFIG), $(addsuffix $(KERNEL_CONFIG),CFLAGS_))) \
+ 		  $(DEFINES)
+ 
+-export MIGCC = $(CC)
+ 
+ # Default C++ flags
+ #
+-CXXFLAGS_GEN  = -fno-rtti -fno-exceptions -fcheck-new -fapple-kext
++CXXFLAGS_GEN  = -std=gnu++98 -fno-stack-protector -fno-rtti -fno-exceptions -fcheck-new
+ 
+ CXXFLAGS      = $(CXXFLAGS_GEN) \
+ 		  $($(addsuffix $(ARCH_CONFIG),CXXFLAGS_)) \
+diff --git a/osfmk/i386/commpage/spinlocks.s b/osfmk/i386/commpage/spinlocks.s
+index e582635..fd81558 100644
+--- a/osfmk/i386/commpage/spinlocks.s
++++ b/osfmk/i386/commpage/spinlocks.s
+@@ -70,7 +70,7 @@ Lspin_lock_up:
+ 	xorl		%eax, %eax
+ 	orl		$-1, %edx
+ 	cmpxchgl	%edx, (%ecx)
+-	jnz,pn		1f		/* predict not taken */
++	jnz		1f		/* predict not taken */
+ 	ret
+ 1:
+ 	/* failed to get lock so relinquish the processor immediately on UP */
+@@ -94,7 +94,7 @@ Lspin_lock_mp:
+ 	orl		$-1, %edx
+ 	lock
+ 	cmpxchgl	%edx, (%ecx)
+-	jnz,pn		1f		/* predict not taken */
++	jnz		1f		/* predict not taken */
+ 	ret
+ 1:
+ 	xorl		%eax, %eax
+@@ -102,9 +102,9 @@ Lspin_lock_mp:
+ 2:
+ 	pause	
+ 	cmpl		%eax, (%ecx)
+-	jz,pt		0b		/* favor success and slow down spin loop */
++	jz		0b		/* favor success and slow down spin loop */
+ 	decl		%edx
+-	jnz,pn		2b		/* slow down spin loop with a mispredict */
++	jnz		2b		/* slow down spin loop with a mispredict */
+ 	/* failed to get lock after spinning so relinquish  */
+ 	pushl		$1		/* 1 ms				*/
+ 	pushl		$1		/* SWITCH_OPTION_DEPRESS	*/
+@@ -165,7 +165,7 @@ Lspin_lock_up_64:
+ 	xorl		%eax, %eax
+ 	orl		$-1, %edx
+ 	cmpxchgl	%edx, (%r8)
+-	jnz,pn		1f		/* predict not taken */
++	jnz		1f		/* predict not taken */
+ 	ret
+ 1:
+ 	/* failed to get lock so relinquish the processor immediately on UP */
+@@ -188,7 +188,7 @@ Lspin_lock_mp_64:
+ 	orl		$-1, %edx
+ 	lock
+ 	cmpxchgl	%edx, (%r8)
+-	jnz,pn		1f		/* predict not taken */
++	jnz		1f		/* predict not taken */
+ 	ret
+ 1:
+ 	xorl		%eax, %eax
+diff --git a/osfmk/i386/idt64.s b/osfmk/i386/idt64.s
+index 64df3f2..cb0e4bc 100644
+--- a/osfmk/i386/idt64.s
++++ b/osfmk/i386/idt64.s
+@@ -612,7 +612,7 @@ EXT(ret32_set_gs):
+ 
+ 	add	$(ISC32_OFFSET)+8+8, %rsp	/* pop compat frame +
+ 						   trapno/trapfn and error */	
+-        cmp	$(SYSENTER_CS),ISF64_CS-8-8(%rsp)
++        cmpl	$(SYSENTER_CS),ISF64_CS-8-8(%rsp)
+ 					/* test for fast entry/exit */
+         je      L_fast_exit
+ EXT(ret32_iret):
+diff --git a/osfmk/i386/locore.s b/osfmk/i386/locore.s
+index 5b57ee4..b03ae4d 100644
+--- a/osfmk/i386/locore.s
++++ b/osfmk/i386/locore.s
+@@ -1543,7 +1543,7 @@ dr_msk:
+ 	.long	~0x000f0003
+ 	.long	~0x00f0000c
+ 	.long	~0x0f000030
+-	.long	~0xf00000c0
++	.long	0x0fffff3f
+ ENTRY(dr_addr)
+ 	.long	0,0,0,0
+ 	.long	0,0,0,0
+diff --git a/osfmk/i386/seg.h b/osfmk/i386/seg.h
+index 9b80f01..71b71a2 100644
+--- a/osfmk/i386/seg.h
++++ b/osfmk/i386/seg.h
+@@ -156,7 +156,7 @@ struct real_gate64 {
+  * at runtime.
+  */
+ struct fake_descriptor {
+-	uint32_t	offset:32;		/* offset */
++	uint32_t	offset;			/* offset (libxnu: not a :32 bitfield, so an address can initialise it) */
+ 	uint32_t	lim_or_seg:20;		/* limit */
+ 						/* or segment, for gate */
+ 	uint32_t	size_or_wdct:4;		/* size/granularity */
+diff --git a/osfmk/i386/start.s b/osfmk/i386/start.s
+index e063283..bb99527 100644
+--- a/osfmk/i386/start.s
++++ b/osfmk/i386/start.s
+@@ -96,7 +96,7 @@ EXT(low_intstack):
+ 	.globl  EXT(gIOHibernateRestoreStack)
+ EXT(gIOHibernateRestoreStack):
+ 
+-	.set	., .+INTSTACK_SIZE
++	.space INTSTACK_SIZE
+ 
+ 	.globl	EXT(low_eintstack)
+ EXT(low_eintstack:)
+@@ -132,7 +132,7 @@ LEXT(idtptr)
+ 	.align	12
+ 	.globl	EXT(df_task_stack)
+ EXT(df_task_stack):
+-	.set	., .+INTSTACK_SIZE
++	.space INTSTACK_SIZE
+ 	.globl	EXT(df_task_stack_end)
+ EXT(df_task_stack_end):
+ 
+@@ -143,7 +143,7 @@ EXT(df_task_stack_end):
+ 	.align	12
+ 	.globl	EXT(mc_task_stack)
+ EXT(mc_task_stack):
+-	.set	., .+INTSTACK_SIZE
++	.space INTSTACK_SIZE
+ 	.globl	EXT(mc_task_stack_end)
+ EXT(mc_task_stack_end):
+ 
+@@ -155,7 +155,7 @@ EXT(mc_task_stack_end):
+ 	.align	12
+ 	.globl	EXT(db_stack_store)
+ EXT(db_stack_store):
+-	.set	., .+(INTSTACK_SIZE*MAX_CPUS)
++	.space (INTSTACK_SIZE*MAX_CPUS)
+ 
+ /*
+  * Stack for last-ditch debugger task for each processor.
+@@ -163,7 +163,7 @@ EXT(db_stack_store):
+ 	.align	12
+ 	.globl	EXT(db_task_stack_store)
+ EXT(db_task_stack_store):
+-	.set	., .+(INTSTACK_SIZE*MAX_CPUS)
++	.space (INTSTACK_SIZE*MAX_CPUS)
+ 
+ /*
+  * per-processor kernel debugger stacks
+@@ -313,7 +313,7 @@ Lreloc_end:
+ 
+ 	.text
+ 	.globl __start
+-	.set __start, PA(EXT(_pstart))
++	/* libxnu: __start is already the label of _start/_pstart above (clang rejects the redefinition) */
+ 
+ /*
+  * BSP CPU continues here after possible relocation.

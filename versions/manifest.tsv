@@ -6,7 +6,7 @@
 10.2	10.2	xnu-344.	ppc	Jaguar
 10.3	10.3	xnu-517.	ppc	Panther
 10.4	10.4	xnu-792.	ppc,i386	Tiger
-10.5	10.5	xnu-1228.	ppc,i386,x86_64	Leopard
+10.5	10.5	xnu-1228.	ppc,i386,x86_64	Leopard; i386 kernel builds, boot unresolved (xnu-1228.15.4)
 10.6	10.6	xnu-1504.	i386,x86_64	Snow Leopard; xnu-1456.* is 10.6.0
 10.7	10.7	xnu-1699.	i386,x86_64	Lion; x86_64 builds and boots (xnu-1699.32.7)
 10.8	10.8	xnu-2050.	x86_64	Mountain Lion; builds and boots (xnu-2050.48.11)

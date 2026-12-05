@@ -33,4 +33,7 @@ cd $T/bin
 cp xcrun md codesign /usr/bin/; cp installfile /usr/local/bin/; cp installfile /usr/local/bin/install; # BSD install flags (-c -S) are not GNU install flags
  mkdir -p /usr/sbin; cp sysctl /usr/sbin/; cp gm4 ctf_insert codesign_allocate decomment relpath ctfconvert ctfmerge ctfdump vers_string /usr/local/bin/
 ln -sf /bin/tar /usr/bin/gnutar
+# libkld stand-in (10.4/10.5 libsa links -lkld), fat i386+x86_64
+mkdir -p /usr/local/lib; for a in i386 x86_64; do x86_64-apple-darwin17-clang -arch $a -w -c $T/libkld-stub.c -o /tmp/kld.$a.o && x86_64-apple-darwin17-ar rcs /tmp/libkld.$a.a /tmp/kld.$a.o; done
+x86_64-apple-darwin17-lipo -create /tmp/libkld.i386.a /tmp/libkld.x86_64.a -output /usr/local/lib/libkld.a
 echo "old-xnu tools ready"
