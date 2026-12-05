@@ -93,6 +93,12 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      (the preemption trap through the hi-memory trampolines, `hi_remap_*`); with 64-bit mode (no `-legacy`) it faults at
      the start of `flush_tlb64`, the `.code32/.code64` far-jump stubs in `asm64.h`. IDT and trampolines look correct in
      guest memory, so the cause is still open. `scripts/qemu-tcg-trace.sh` produces the exception log.
+   - **10.4 (xnu-792.25.20): builds as an i386 kernel; does not boot yet.** `scripts/docker-build-old.sh src/xnu-792.25.20 I386`
+     gives a 3.9 MB `mach_kernel`. It needs the same fixes as 10.5 (`patches/xnu-792/0001`), plus: the source drop lacks
+     closing `#endif`s in several headers and `bsd/netat/aurp_*.c`, `TARGET_OS_MAC` hides zlib's `Byte` typedef, a missing
+     `sofreelastref` prototype, and GCC lvalue casts (`++((T *)p)`, `*((T *)p)++ = x`, `(T *)p += n`), which
+     `tools-src/fix-lvalue-casts.py` rewrites. It stops at the same place as 10.5: with `-legacy` after `PAE enabled`, without
+     it after `64 bit mode enabled`. The two share their early i386 code, so one fix may cover both.
 4. [ ] Research spike: hosting XNU as a module in x86_64 Linux (go/no-go decision after).
 
 Upstream xnulinux docs and scripts are unchanged and remain arm64-only. Add upstream with
