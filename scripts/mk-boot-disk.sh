@@ -34,6 +34,9 @@ if [ -n "$VER" ]; then
 PL
   mmd -i $T/part.img ::System ::System/Library ::System/Library/CoreServices
   mcopy -i $T/part.img $T/SystemVersion.plist ::System/Library/CoreServices/SystemVersion.plist
+  # 10.10+: Chameleon looks for the kernel at /System/Library/Kernels/kernel
+  mmd -i $T/part.img ::System/Library/Kernels
+  mcopy -i $T/part.img "$K" ::System/Library/Kernels/kernel
 fi
 # boot sector: boot1f32 code with the FAT32 BPB (bytes 3..89) of this filesystem
 python3 - "$T/part.img" "$C/boot1f32" <<'PY'

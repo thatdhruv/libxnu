@@ -9,6 +9,15 @@ mkdir -p "$OBJROOT" "$DSTROOT" "$SYMROOT"
 for t in config:/usr/bin/config kextsymboltool:/usr/local/bin/kextsymboltool setsegname:/usr/local/bin/setsegname decomment:/usr/local/bin/decomment md:/usr/bin/md installfile:/usr/local/bin/installfile; do
   mkdir -p "$OBJROOT/SETUP/${t%%:*}"; ln -sf "${t#*:}" "$OBJROOT/SETUP/${t%%:*}/${t%%:*}"
 done
+# replacecontents (10.10+): write the arguments to a file only if the contents differ
+cat > /usr/local/bin/replacecontents <<'RC'
+#!/bin/bash
+f=$1; shift; new="$*"
+[ -f "$f" ] && [ "$(cat "$f")" = "$new" ] && exit 0
+printf '%s\n' "$new" > "$f"
+RC
+chmod +x /usr/local/bin/replacecontents
+mkdir -p "$OBJROOT/SETUP/replacecontents"; ln -sf /usr/local/bin/replacecontents "$OBJROOT/SETUP/replacecontents/replacecontents"
 # config differs per version: build the tree's own when it ships one (10.7+), else keep the installed one
 [ -d "$SRC/SETUP/config" ] && bash /work/docker/build-config.sh "$SRC" "$OBJROOT/SETUP/config/config.real" && ln -sf config.real "$OBJROOT/SETUP/config/config"
 [ -d "$SRC/SETUP/setsegname" ] && for t in kextsymboltool setsegname; do rm -f "$OBJROOT/SETUP/$t/$t"; done && \

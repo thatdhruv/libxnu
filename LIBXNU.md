@@ -76,6 +76,16 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      10.8 set re-cut, plus a stand-in pthread function table in `bsd/kern/pthread_shims.c`: 10.9 moved pthread/psynch
      into `pthread.kext` (a separate Apple project, not in the xnu tree) and panics at `bsd_init` without it. The stub
      only makes the boot-time hooks no-ops; its syscall entries are NULL, so it is for bring-up only.
+   - **10.10 (xnu-2782.40.9) builds and boots** (Darwin 14.5.0, same root-device wait). `patches/xnu-2782` is the 10.9 set
+     re-cut (the `0002`/`0004` boot patches apply unchanged), plus: `makekdebugevents.py` ported to Python 3, a
+     `replacecontents` shim in `build-xnu-old.sh` (new SETUP tool), `PYTHON=true` and `-k` in `docker-build-old.sh` (the
+     lldbmacros install step needs Python 2), and `-output` of the kextsymboltool export check pointed at a file instead of
+     `/dev/null` (Linux `lseek` on `/dev/null` always returns 0, which that tool treats as a write error). 10.10 names the
+     kernel `kernel`, not `mach_kernel`, and Chameleon looks for it at `/System/Library/Kernels/kernel`, which
+     `mk-boot-disk.sh` now also fills. SHA-1, MD5 and SHA-2 normally come from `corecrypto.kext`, not in the xnu tree: the
+     first `mptcp_init` panicked in `SHA1Init` through a NULL function table. `libkern/crypto/corecrypto_{sha1,md5,sha2}.c`
+     are replaced by small standalone implementations (checked against `hashlib` on edge lengths); AES, DES and HMAC still
+     need the kext and stay unavailable.
    - Per-version tooling now lives in the build: `build-xnu-old.sh` builds the tree's own `config`, `setsegname` and
      `kextsymboltool` (`docker/build-config.sh`, `docker/build-setup-tools.sh`; their output and command lines change
      between versions, e.g. `platforms.h` and `setsegname -n`), and the shims grew `installfile`/`install` (BSD flags),
