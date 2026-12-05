@@ -1,0 +1,12 @@
+diff --git a/osfmk/i386/i386_init.c b/osfmk/i386/i386_init.c
+index 5a7655d..8901f68 100644
+--- a/osfmk/i386/i386_init.c
++++ b/osfmk/i386/i386_init.c
+@@ -513,6 +513,7 @@ i386_init(void)
+ 		}
+ 	}
+ 	if (serialmode & SERIALMODE_OUTPUT) {
++		(void)serial_init();	/* libxnu: UART was only initialised for debug=DB_KPRT */
+ 		(void)switch_to_serial_console();
+ 		disableConsoleOutput = FALSE; /* Allow printfs to happen */
+ 	}

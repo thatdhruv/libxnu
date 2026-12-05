@@ -103,6 +103,14 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      longer asks for `-lfirehose_kernel`. The host-built SETUP tools need more empty `sys/_types/*` shims
      (`tools-src/shim`). Expect a 30 second pause before the root wait line: `IOFindBSDRoot` first waits for any
      `IOBSD` resource and prints `!BSD` when none appears, so give `qemu-kvm-test.sh` `WAIT=100`.
+   - **10.13 (xnu-4570.71.2) builds and boots** (Darwin 17.7.0, same root-device wait after the 30 second `!BSD` pause).
+     `patches/xnu-4570` is the 10.12 set re-cut: warning flags now come from `USE_WERROR := 0` and `-w`, `g_crypto_funcs`
+     is `SECURITY_READ_ONLY_LATE` but still starts as the all-NULL table, `serial_init()` moves to the new
+     `SERIALMODE_OUTPUT` branch, `pthread_shims.c` drops two table fields this release removed, `if_ipsec.c` guards a
+     field that only exists with `IPSEC_NEXUS`, and `vm_object.c` copies the template with `memcpy` (the struct has a
+     `const` member that clang refuses to assign). `lck_rw_t` is a `#pragma pack(1)` union, so clang calls
+     `__atomic_load_4` and friends instead of inlining them; `libxnu_rt.c` provides those libatomic entry points
+     (1/2/4/8 bytes) from `__sync` builtins.
    - Per-version tooling now lives in the build: `build-xnu-old.sh` builds the tree's own `config`, `setsegname` and
      `kextsymboltool` (`docker/build-config.sh`, `docker/build-setup-tools.sh`; their output and command lines change
      between versions, e.g. `platforms.h` and `setsegname -n`), and the shims grew `installfile`/`install` (BSD flags),
