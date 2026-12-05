@@ -111,6 +111,16 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      `const` member that clang refuses to assign). `lck_rw_t` is a `#pragma pack(1)` union, so clang calls
      `__atomic_load_4` and friends instead of inlining them; `libxnu_rt.c` provides those libatomic entry points
      (1/2/4/8 bytes) from `__sync` builtins.
+   - **10.14 (xnu-4903.270.47) builds and boots** (Darwin 18.7.0, same root-device wait after the 30 second `!BSD` pause).
+     `patches/xnu-4903` is the 10.13 set re-cut by hand (Apple reformatted much of the tree, so most hunks no longer
+     applied). New in 10.14: `pthread_shims.c` moved to `bsd/pthread/` (the do-nothing table is re-added there);
+     `is_xeon_sp()` in `cpuid.h` uses `cfgAdr`/`cfgDat`/`XeonCapID5`, which no header of the open source drop defines, so
+     they are defined next to it; `subr_log.c` needs libdispatch's firehose default sizes (the stand-in header grew
+     them); a `const` count made clang treat an array in `mach_kernelrpc.c` as a VLA that a `goto` jumps over. The kernel
+     PRNG is now registered by `corecrypto.kext` through `register_and_init_prng()`; without it the first `random()`
+     used a NULL mutex. `libxnu_prng_register()` (in `libkern/gen/libxnu_rt.c`, called from `kernel_bootstrap_thread`
+     before `PE_init_iokit`) registers a small SHA-256 hash generator. It is for bring-up and has not been reviewed for
+     cryptographic strength: do not rely on it for anything that needs real randomness.
    - Per-version tooling now lives in the build: `build-xnu-old.sh` builds the tree's own `config`, `setsegname` and
      `kextsymboltool` (`docker/build-config.sh`, `docker/build-setup-tools.sh`; their output and command lines change
      between versions, e.g. `platforms.h` and `setsegname -n`), and the shims grew `installfile`/`install` (BSD flags),

@@ -15,7 +15,7 @@
 10.11	10.11	xnu-3248.	x86_64	El Capitan; builds and boots to root wait (xnu-3248.60.10)
 10.12	10.12	xnu-3789.	x86_64	Sierra; builds and boots to root wait (xnu-3789.70.16)
 10.13	10.13	xnu-4570.	x86_64	High Sierra; builds and boots to root wait (xnu-4570.71.2)
-10.14	10.14	xnu-4903.	x86_64	Mojave
+10.14	10.14	xnu-4903.	x86_64	Mojave; builds and boots to root wait (xnu-4903.270.47)
 10.15	10.15	xnu-6153.	x86_64	Catalina
 11	11	xnu-7195.	x86_64,arm64	Big Sur
 12	12	xnu-8020.	x86_64,arm64	Monterey
