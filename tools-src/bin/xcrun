@@ -6,6 +6,9 @@ while [ $# -gt 0 ]; do
   case $1 in
     -verbose|-log) shift;;
     -sdk|--sdk) shift 2;;
+    -show-sdk-path|--show-sdk-path) echo /opt/osxcross/target/SDK/MacOSX10.13.sdk; exit 0;;
+    -show-sdk-version|--show-sdk-version) echo 10.13; exit 0;;
+    -show-sdk-platform-path|--show-sdk-platform-path) exit 0;;
     -find|--find) find=1; shift;;
     *) break;;
   esac

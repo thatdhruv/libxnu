@@ -1,0 +1,4 @@
+#!/bin/bash
+# libxnu: stand-in for XNU 10.9's SETUP/installfile (copyfile(3)-based, macOS only): `installfile [-c] [-S] -m MODE SRC DST`.
+args=(); for a in "$@"; do case $a in -S|-c) ;; *) args+=("$a");; esac; done
+exec /usr/bin/install "${args[@]}"

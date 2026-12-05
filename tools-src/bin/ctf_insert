@@ -1,0 +1,3 @@
+#!/bin/sh
+# libxnu: no CTF data is produced (ctf* tools are stubs), so there is nothing to insert
+exit 0

@@ -1,3 +1,5 @@
 #!/bin/bash
-# libxnu: macOS sysctl shim (only hw.logicalcpu is needed by XNU makefiles)
-[ "$2" = hw.logicalcpu ] || [ "$1" = hw.logicalcpu ] && nproc || exit 1
+# libxnu: macOS sysctl shim (XNU makefiles only ask for the CPU counts: hw.logicalcpu, hw.physicalcpu, hw.memsize)
+for a in "$@"; do case $a in hw.logicalcpu|hw.physicalcpu|hw.ncpu) nproc; exit 0;;
+  hw.memsize) echo $(( $(awk '/MemTotal/{print $2}' /proc/meminfo) * 1024 )); exit 0;; esac; done
+exit 1

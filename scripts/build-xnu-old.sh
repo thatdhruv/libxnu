@@ -6,8 +6,12 @@ export SRCROOT=$SRC OBJROOT=/work/out/$NAME/obj DSTROOT=/work/out/$NAME/dst SYMR
 mkdir -p "$OBJROOT" "$DSTROOT" "$SYMROOT"
 # 10.7+ trees build config/kextsymboltool/setsegname from SETUP/ (Apple-only headers); use the ones installed by
 # docker/setup-old-tools.sh, at the paths MakeInc.cmd and doconf expect.
-for t in config:/usr/bin/config kextsymboltool:/usr/local/bin/kextsymboltool setsegname:/usr/local/bin/setsegname decomment:/usr/local/bin/decomment md:/usr/bin/md; do
+for t in config:/usr/bin/config kextsymboltool:/usr/local/bin/kextsymboltool setsegname:/usr/local/bin/setsegname decomment:/usr/local/bin/decomment md:/usr/bin/md installfile:/usr/local/bin/installfile; do
   mkdir -p "$OBJROOT/SETUP/${t%%:*}"; ln -sf "${t#*:}" "$OBJROOT/SETUP/${t%%:*}/${t%%:*}"
 done
+# config differs per version: build the tree's own when it ships one (10.7+), else keep the installed one
+[ -d "$SRC/SETUP/config" ] && bash /work/docker/build-config.sh "$SRC" "$OBJROOT/SETUP/config/config.real" && ln -sf config.real "$OBJROOT/SETUP/config/config"
+[ -d "$SRC/SETUP/setsegname" ] && for t in kextsymboltool setsegname; do rm -f "$OBJROOT/SETUP/$t/$t"; done && \
+  bash /work/docker/build-setup-tools.sh "$SRC" /tmp && for t in kextsymboltool setsegname; do cp /tmp/$t "$OBJROOT/SETUP/$t/$t"; done
 SDK=${SDKROOT:-/opt/osxcross/target/SDK/MacOSX10.13.sdk}
 cd "$SRC" && make ARCH_CONFIGS="$ARCH" KERNEL_CONFIGS="$KC" SDKROOT="$SDK" "${@:4}"

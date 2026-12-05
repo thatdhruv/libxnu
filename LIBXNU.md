@@ -72,6 +72,15 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      (`CPU_CACHE_SIZE` not visible), `movw` for segment-register moves in `idt64.s`; the build also needs
      `SHELL=/bin/bash` (the `$[ ]` arithmetic that places `__HIB` is not dash-compatible), which `docker-build-old.sh`
      now passes. `scripts/build-xnu-old.sh` links `decomment` and `md` for 10.8's SETUP.
+   - **10.9 (xnu-2422.115.4) builds and boots** (Darwin 13.4.0, same root-device wait). `patches/xnu-2422/0001` is the
+     10.8 set re-cut, plus a stand-in pthread function table in `bsd/kern/pthread_shims.c`: 10.9 moved pthread/psynch
+     into `pthread.kext` (a separate Apple project, not in the xnu tree) and panics at `bsd_init` without it. The stub
+     only makes the boot-time hooks no-ops; its syscall entries are NULL, so it is for bring-up only.
+   - Per-version tooling now lives in the build: `build-xnu-old.sh` builds the tree's own `config`, `setsegname` and
+     `kextsymboltool` (`docker/build-config.sh`, `docker/build-setup-tools.sh`; their output and command lines change
+     between versions, e.g. `platforms.h` and `setsegname -n`), and the shims grew `installfile`/`install` (BSD flags),
+     `gm4`, `ctf_insert`, `codesign_allocate`, `xcrun -show-sdk-*`, and `sysctl hw.physicalcpu/hw.memsize`.
+     Clear a tree's `obj/` when switching `config`: make does not re-run it.
 4. [ ] Research spike: hosting XNU as a module in x86_64 Linux (go/no-go decision after).
 
 Upstream xnulinux docs and scripts are unchanged and remain arm64-only. Add upstream with

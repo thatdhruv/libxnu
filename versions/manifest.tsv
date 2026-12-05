@@ -10,7 +10,7 @@
 10.6	10.6	xnu-1504.	i386,x86_64	Snow Leopard; xnu-1456.* is 10.6.0
 10.7	10.7	xnu-1699.	i386,x86_64	Lion; x86_64 builds and boots (xnu-1699.32.7)
 10.8	10.8	xnu-2050.	x86_64	Mountain Lion; builds and boots (xnu-2050.48.11)
-10.9	10.9	xnu-2422.	x86_64	Mavericks
+10.9	10.9	xnu-2422.	x86_64	Mavericks; builds and boots (xnu-2422.115.4)
 10.10	10.10	xnu-2782.	x86_64	Yosemite
 10.11	10.11	xnu-3248.	x86_64	El Capitan
 10.12	10.12	xnu-3789.	x86_64	Sierra
