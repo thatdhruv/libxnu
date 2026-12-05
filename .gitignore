@@ -6,4 +6,7 @@ out/
 tools-src/*
 !tools-src/bin/
 !tools-src/shim/
+!tools-src/libkld-stub.c
+!tools-src/fix-lvalue-casts.py
+!tools-src/fix-i386-asm.py
 boot-src/
