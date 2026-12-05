@@ -1,0 +1,81 @@
+diff --git a/pexpert/i386/pe_init.c b/pexpert/i386/pe_init.c
+index 21d0e34..7ce6dea 100644
+--- a/pexpert/i386/pe_init.c
++++ b/pexpert/i386/pe_init.c
+@@ -35,6 +35,7 @@
+ #include "fakePPCStructs.h"
+ #include "fakePPCDeviceTree.h"
+ #include "boot_images.h"
++extern void libxnu_pic_init(void);
+ 
+ /* extern references */
+ extern void pe_identify_machine(void * args);
+@@ -228,6 +229,7 @@ void PE_init_platform(boolean_t vm_initialized, void * args)
+ 		/* Hack! FIXME.. */ 
+         outb(0x21, 0xff);   /* Maskout all interrupts Pic1 */
+         outb(0xa1, 0xff);   /* Maskout all interrupts Pic2 */
++        libxnu_pic_init();  /* libxnu: remap PICs, unmask IRQ0 */
+  
+         pe_identify_machine(args);
+     }
+diff --git a/pexpert/i386/pe_interrupt.c b/pexpert/i386/pe_interrupt.c
+index 173dc13..04de09a 100644
+--- a/pexpert/i386/pe_interrupt.c
++++ b/pexpert/i386/pe_interrupt.c
+@@ -41,6 +41,35 @@ void PE_platform_interrupt_initialize(void)
+ {
+ }
+ 
++/*
++ * libxnu: the 8259 PICs and the clock interrupt are normally set up by a
++ * platform driver kext that is not part of the published sources. Without
++ * it nothing delivers IRQ0 and the kernel idles forever, so the generic
++ * platform path programs the PICs here and routes IRQ0 to hardclock().
++ */
++#define LIBXNU_PIC_BASE		0x20
++
++extern void hardclock(void *regs);
++
++static inline void libxnu_outb(unsigned short port, unsigned char v)
++{
++	__asm__ volatile("outb %0, %w1" : : "a"(v), "Nd"(port));
++}
++
++void libxnu_pic_init(void)
++{
++	libxnu_outb(0x20, 0x11);			/* ICW1: edge, cascade, ICW4 */
++	libxnu_outb(0xa0, 0x11);
++	libxnu_outb(0x21, LIBXNU_PIC_BASE);		/* ICW2: vector bases */
++	libxnu_outb(0xa1, LIBXNU_PIC_BASE + 8);
++	libxnu_outb(0x21, 0x04);			/* ICW3: slave on IR2 */
++	libxnu_outb(0xa1, 0x02);
++	libxnu_outb(0x21, 0x01);			/* ICW4: 8086, normal EOI */
++	libxnu_outb(0xa1, 0x01);
++	libxnu_outb(0x21, 0xfe);			/* only IRQ0 (PIT) unmasked */
++	libxnu_outb(0xa1, 0xff);
++}
++
+ 
+ 
+ void
+@@ -60,7 +89,19 @@ PE_incoming_interrupt(int interrupt, void *state)
+ 		lapic_interrupt(interrupt, state);
+ 		break;
+ 	default:
+-		vector->handler(vector->target, state, vector->nub, interrupt);
++		if (vector->handler != 0) {
++			vector->handler(vector->target, state, vector->nub, interrupt);
++		} else {
++			int irq = interrupt - LIBXNU_PIC_BASE;
++			if (irq == 0) {
++				libxnu_outb(0x20, 0x20);	/* EOI before the tick work */
++				hardclock(state);
++			} else if (irq >= 0 && irq < 16) {
++				if (irq >= 8)
++					libxnu_outb(0xa0, 0x20);
++				libxnu_outb(0x20, 0x20);
++			}
++		}
+ 	}
+ 
+ 	KERNEL_DEBUG_CONSTANT(MACHDBG_CODE(DBG_MACH_EXCP_INTR, 0) | DBG_FUNC_END,

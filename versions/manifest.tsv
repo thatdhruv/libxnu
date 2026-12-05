@@ -4,7 +4,7 @@
 10.0	10.0	xnu-123.	ppc	Cheetah
 10.1	10.1	xnu-201.	ppc	Puma
 10.2	10.2	xnu-344.	ppc	Jaguar
-10.3	10.3	xnu-517.	i386,ppc	Panther (Darwin 7 x86); i386 kernel builds and reaches bsd_init, no root wait yet (xnu-517.12.7)
+10.3	10.3	xnu-517.	i386,ppc	Panther (Darwin 7 x86); i386 kernel builds and boots to root wait (xnu-517.12.7)
 10.4	10.4	xnu-792.	ppc,i386	Tiger; i386 kernel boots to root wait (xnu-792.25.20)
 10.5	10.5	xnu-1228.	ppc,i386,x86_64	Leopard; i386 kernel boots to root wait (xnu-1228.15.4)
 10.6	10.6	xnu-1504.	i386,x86_64	Snow Leopard; xnu-1456.* is 10.6.0
