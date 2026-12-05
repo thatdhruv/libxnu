@@ -95,6 +95,14 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      so `corecrypto_aes.c` now has a standalone AES key schedule/ECB/CBC (checked against OpenSSL for 128/192/256 bit), and
      `g_crypto_funcs` starts as an all-NULL table instead of NULL. AES-GCM and AES-XTS remain unavailable.
      `docker/build-setup-tools.sh` defines the empty `__WATCHOS_PROHIBITED`-style availability macros the tree's headers use.
+   - **10.12 (xnu-3789.70.16) builds and boots** (Darwin 16.7.0, same root-device wait). `patches/xnu-3789` is the 10.11
+     set re-cut (several hunks were already fixed upstream; `-Weverything -Werror` is now `-w`). New in 10.12: the kernel
+     logs through libdispatch's firehose, whose header (`os/firehose_buffer_private.h`) and `libfirehose_kernel` are not in
+     the xnu tree. `libkern/os/firehose_buffer_private.h` declares the handful of entry points xnu calls and
+     `libkern/gen/libxnu_rt.c` stubs them (buffer reservations fail, so `os_log` uses the static boot chunk); the link no
+     longer asks for `-lfirehose_kernel`. The host-built SETUP tools need more empty `sys/_types/*` shims
+     (`tools-src/shim`). Expect a 30 second pause before the root wait line: `IOFindBSDRoot` first waits for any
+     `IOBSD` resource and prints `!BSD` when none appears, so give `qemu-kvm-test.sh` `WAIT=100`.
    - Per-version tooling now lives in the build: `build-xnu-old.sh` builds the tree's own `config`, `setsegname` and
      `kextsymboltool` (`docker/build-config.sh`, `docker/build-setup-tools.sh`; their output and command lines change
      between versions, e.g. `platforms.h` and `setsegname -n`), and the shims grew `installfile`/`install` (BSD flags),

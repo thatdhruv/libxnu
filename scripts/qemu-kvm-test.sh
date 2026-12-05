@@ -11,6 +11,6 @@ qemu-system-x86_64 -enable-kvm -cpu Penryn,+sse4.1,vendor=GenuineIntel -machine 
 sleep 15
 python3 /work/scripts/qemu-type.py /tmp/mon.sock "$F"
 for i in 1 2 3 4 5 6; do sleep 3; python3 /work/scripts/qemu-type.py /tmp/mon.sock ""; done
-sleep 40
+sleep ${WAIT:-40}
 python3 /work/scripts/qemu-mon.py /tmp/mon.sock "screendump $P.ppm" >/dev/null 2>&1
 kill %1
