@@ -1,0 +1,43 @@
+diff --git a/iokit/Kernel/IOPlatformExpert.cpp b/iokit/Kernel/IOPlatformExpert.cpp
+index 782cee0..2f6c907 100644
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -1104,7 +1104,7 @@ OSString* IODTPlatformExpert::createSystemSerialNumberString(OSData* myProperty)
+     if (myProperty != NULL) {
+         serialNumberSize = myProperty->getLength();
+         serialNumber = (UInt8*)(myProperty->getBytesNoCopy());
+-        temp = serialNumber;
++        temp = (char *)serialNumber;
+         if (serialNumberSize > 0) {
+             // check to see if this is a CTO serial number...
+             while (pos < serialNumberSize && temp[pos] != '-') pos++;
+@@ -1229,6 +1229,8 @@ IOReturn IOPlatformDevice::getResources( void )
+ * the kernel with a suitable message.
+ *********************************************************************/
+ 
++extern "C" void ml_init_max_cpus(unsigned long max_cpus);
++
+ class IOPanicPlatform : IOPlatformExpert {
+     OSDeclareDefaultStructors(IOPanicPlatform);
+ 
+@@ -1245,8 +1247,16 @@ bool IOPanicPlatform::start(IOService * provider) {
+ 
+     if (provider) platform_name = provider->getName();
+ 
+-    panic("Unable to find driver for this platform: \"%s\".\n",
+-        platform_name);
+-
+-    return false;
++    /*
++     * libxnu: Apple's platform drivers (AppleACPIPlatform and friends) are closed-source kexts that the open source
++     * drop lacks, so this fallback is what matches on a stock build. Carry on with the generic platform expert
++     * instead of panicking, so the kernel can go on to wait for a root device.
++     */
++    IOLog("libxnu: no platform driver for \"%s\", using the generic IOPlatformExpert\n", platform_name);
++    /*
++     * ml_get_max_cpus() sleeps until a platform driver reports the CPU count with ml_init_max_cpus() (AppleACPIPlatform
++     * does, from the ACPI MADT); without it vm_commpage_init() never returns. Report the boot CPU only.
++     */
++    ml_init_max_cpus(1);
++    return IOPlatformExpert::start(provider);
+ }

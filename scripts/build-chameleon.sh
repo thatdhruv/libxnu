@@ -8,6 +8,15 @@ set -euo pipefail
 SRC=${1:-/work/boot-src/chameleon}; W=/tmp/cham
 rm -rf $W && cp -r "$SRC" $W && cd $W
 for p in /work/patches/chameleon/*.patch; do patch -p1 < "$p"; done
+# 10.3's x86 kernel takes the original KernelBootArgs_t: generate its layout (prefixed x103_) from the user's own
+# xnu-517 tree, so no Apple header text is committed. Without that tree the header is empty and 10.3 cannot be booted.
+X103=$(ls -d /work/src/xnu-517.*/pexpert/pexpert/i386/boot.h 2>/dev/null | tail -1 || true)
+if [ -n "$X103" ]; then
+  { echo '#define LIBXNU_XNU103 1'
+    sed -n '/^#define NDRIVERS/,/^} KernelBootArgs_t;/p' "$X103" |
+      sed -E 's/\b(NDRIVERS|kBootDriverType[A-Za-z]*|driver_config_t|APM_config_t|_PCI_bus_info_t|PCI_bus_info_t|boot_video|GRAPHICS_MODE|TEXT_MODE|kMemoryRange[A-Za-z]*|MemoryRange|kMemoryMapCountMax|boot_drive_info_t|boot_drive_info|drive_params|drive_dpte|MAX_BIOS_DEVICES|OLD_BOOT_STRING_LEN|BOOT_STRING_LEN|CONFIG_SIZE|KERNBOOTSTRUCT|KERNSTRUCT_ADDR|KERNBOOTMAGIC|BOOT_LINE_LENGTH|Boot_Video|DRAMBank|kMaxDRAMBanks|kBootArgsVersion|kBootArgsRevision|boot_args|passed_args|KERNEL_BOOT_MAGIC|KernelBootArgs_t|KernelBootArgs)\b/x103_\1/g; s/\bKERNEL_BOOT_MAGIC\b/X103_KERNEL_BOOT_MAGIC/; s/x103_kMemoryMapCountMax/X103_kMemoryMapCountMax/g; s/x103_KERNEL_BOOT_MAGIC/X103_KERNEL_BOOT_MAGIC/'
+  } > i386/libsaio/xnu103_boot.h
+else : > i386/libsaio/xnu103_boot.h; fi
 # natively built kconfig front end, run non-interactively in "rebuild" mode to generate auto.conf/autoconf.h/autoconf.inc
 cd i386/config && gcc -w -DKBUILD_NO_NLS "-DCURSES_LOC=<ncurses.h>" -DPATH_MAX=256 '-DPACKAGE="chameleon"' -I. \
   cconfig.c zconf.tab.c yesno.c textbox.c menubox.c checklist.c inputbox.c -o /usr/local/bin/cconfig -lncurses -lmenu && cd $W

@@ -100,6 +100,18 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      closing `#endif`s in several headers and `bsd/netat/aurp_*.c`, `TARGET_OS_MAC` hides zlib's `Byte` typedef, a missing
      `sofreelastref` prototype, and GCC lvalue casts (`++((T *)p)`, `*((T *)p)++ = x`, `(T *)p += n`), which
      `tools-src/fix-lvalue-casts.py` rewrites. The boot fixes are the three listed under 10.5.
+   - **10.3 (xnu-517.12.7, Darwin 7): builds as an i386 kernel and starts, but does not reach root wait.** Apple never
+     shipped Panther on Intel Macs, but Darwin 7 had an x86 build and its source has `osfmk/i386`. `scripts/docker-build-old.sh
+     src/xnu-517.12.7 I386` gives a 3.4 MB `mach_kernel` (`patches/xnu-517/0001`): the 10.4 fixes plus
+     `tools-src/fix-i386-asm.py` (gas operand-size inference: `movb ..,%eax`, `movl ..,%cx`), member-function-pointer casts
+     through `libxnu_ptmf_cast` (clang rejects them; `IOWorkLoop::_maintRequest` is virtual, so the helper walks the vtable),
+     block-scope `static` prototypes, a `-lcc_kext` replacement (`libxnu_rt.c`, plus `strnlen`), and zeroing of stolen
+     boot memory. The kernel takes the original `KernelBootArgs_t`, not `boot_args`, so `patches/chameleon/0003` builds one
+     (its layout is generated from your own xnu-517 tree by `scripts/build-chameleon.sh`, nothing from Apple is committed).
+     With that the kernel gets through early init and into `bsd_init` (the in-kernel message buffer ends at "using 1310
+     buffer headers"), then idles in `hlt` with interrupts on. Panther's PIC and clock interrupts come from a platform
+     driver the open source drop lacks, and the console never shows the log (graphics mode only), so the next step is a
+     minimal PIC/PIT interrupt controller for the generic platform expert.
 4. [ ] Research spike: hosting XNU as a module in x86_64 Linux (go/no-go decision after).
 
 Upstream xnulinux docs and scripts are unchanged and remain arm64-only. Add upstream with

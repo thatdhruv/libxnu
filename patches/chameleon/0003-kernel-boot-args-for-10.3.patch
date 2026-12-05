@@ -1,0 +1,87 @@
+diff -ruN c0/i386/boot2/boot.c c1/i386/boot2/boot.c
+--- c0/i386/boot2/boot.c	2026-12-04 21:05:41.433062081 -0500
++++ c1/i386/boot2/boot.c	2026-12-04 21:05:41.768153207 -0500
+@@ -238,7 +238,7 @@
+ 		// Notify modules that the kernel is about to be started
+ 		execute_hook("Kernel Start", (void *)kernelEntry, (void *)bootArgsLegacy, NULL, NULL);
+ 
+-		startprog( kernelEntry, bootArgsLegacy );
++		startprog( kernelEntry, (MacOSVerCurrent < MacOSVer2Int("10.4")) ? bootArgs103 : (void *)bootArgsLegacy );
+ 	}
+ 	else
+ 	{
+diff -ruN c0/i386/libsaio/bootstruct.c c1/i386/libsaio/bootstruct.c
+--- c0/i386/libsaio/bootstruct.c	2026-12-04 21:05:41.494688035 -0500
++++ c1/i386/libsaio/bootstruct.c	2026-12-04 21:05:41.768153207 -0500
+@@ -239,7 +239,59 @@
+ 
+ 	bootArgsLegacy->efiMode = bootArgs->efiMode;
+ 
++	if ( MacOSVerCurrent < MacOSVer2Int("10.4") )
++		finalizeBootStruct103();
++
+ 	bootArgsLegacy->performanceDataStart = bootArgs->performanceDataStart;
+ 	bootArgsLegacy->performanceDataSize = bootArgs->performanceDataSize;
+ 	bootArgsLegacy->efiRuntimeServicesVirtualPageStart = bootArgs->efiRuntimeServicesVirtualPageStart;
+ }
++
++
++//==============================================================================
++// libxnu: Darwin 7 / Mac OS X 10.3 x86 kernels (xnu-517) predate boot_args and want the original KernelBootArgs_t.
++// xnu103_boot.h is generated from the user's own xnu-517 tree by scripts/build-chameleon.sh (empty if there is none).
++
++#include "xnu103_boot.h"
++
++void *bootArgs103 = NULL;
++
++#ifdef LIBXNU_XNU103
++void finalizeBootStruct103(void)
++{
++	x103_KernelBootArgs_t *ka = (x103_KernelBootArgs_t *)AllocateKernelMemory(sizeof(x103_KernelBootArgs_t));
++	int i;
++
++	bzero(ka, sizeof(*ka));
++	ka->magicCookie    = X103_KERNEL_BOOT_MAGIC;
++	ka->version        = 1;
++	ka->revision       = 0;
++	ka->size           = sizeof(*ka);
++	ka->convmem        = bootInfo->convmem;
++	ka->extmem         = bootInfo->extmem;
++	ka->firstAddr0     = 0x1000;
++	ka->graphicsMode   = (bootArgs->Video.v_display != 0) ? 1 : 0;	/* any framebuffer mode, incl. FB text */
++	ka->kaddr          = bootArgs->kaddr;
++	ka->ksize          = bootArgs->ksize;
++	strlcpy(ka->bootFile, bootInfo->bootFile, sizeof(ka->bootFile));
++	strlcpy(ka->bootString, bootArgs->CommandLine, sizeof(ka->bootString));
++	ka->memoryMapCount = bootInfo->memoryMapCount < X103_kMemoryMapCountMax ? bootInfo->memoryMapCount : X103_kMemoryMapCountMax;
++	for (i = 0; i < ka->memoryMapCount; i++)
++	{
++		ka->memoryMap[i].base   = bootInfo->memoryMap[i].base;
++		ka->memoryMap[i].length = bootInfo->memoryMap[i].length;
++		ka->memoryMap[i].type   = bootInfo->memoryMap[i].type;
++	}
++	ka->video.v_baseAddr = bootArgs->Video.v_baseAddr;
++	ka->video.v_display  = ka->graphicsMode ? 1 : 0;
++	ka->video.v_rowBytes = bootArgs->Video.v_rowBytes;
++	ka->video.v_width    = bootArgs->Video.v_width;
++	ka->video.v_height   = bootArgs->Video.v_height;
++	ka->video.v_depth    = bootArgs->Video.v_depth;
++	ka->kaddr = bootArgs->kaddr;
++	ka->ksize = bootArgs->ksize;
++	bootArgs103 = ka;
++}
++#else
++void finalizeBootStruct103(void) { stop("This booter was built without xnu-517 headers, so it cannot start Mac OS X 10.3\n"); }
++#endif
+diff -ruN c0/i386/libsaio/saio_internal.h c1/i386/libsaio/saio_internal.h
+--- c0/i386/libsaio/saio_internal.h	2026-12-04 21:05:41.494688035 -0500
++++ c1/i386/libsaio/saio_internal.h	2026-12-04 21:05:41.768153207 -0500
+@@ -79,6 +79,8 @@
+ extern void   reserveKernBootStruct(void);
+ extern void   copyKernBootStruct(void);
+ extern void   finalizeBootStruct(void);
++extern void   finalizeBootStruct103(void);
++extern void  *bootArgs103;
+ 
+ /* cache.c */
+ extern void      CacheReset();
