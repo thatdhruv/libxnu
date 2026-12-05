@@ -86,6 +86,15 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      first `mptcp_init` panicked in `SHA1Init` through a NULL function table. `libkern/crypto/corecrypto_{sha1,md5,sha2}.c`
      are replaced by small standalone implementations (checked against `hashlib` on edge lengths); AES, DES and HMAC still
      need the kext and stay unavailable.
+   - **10.11 (xnu-3248.60.10) builds and boots** (Darwin 15.6.0, same root-device wait). `patches/xnu-3248` is the 10.10
+     set re-cut (one hunk each in `SETUP/Makefile`, `makesyscalls.sh`, `MakeInc.def` and the SHA-2 file needed redoing), plus:
+     `waitq.c` no longer takes `typeof` of a bit-field; `-I$(SRCROOT)/libkern` as a last-resort include path (`bsd` includes
+     `<libkern/section_keywords.h>`, which no header-export list installs); `libkern/gen/libxnu_rt.c` stubs the two LLVM
+     PGO buffer helpers that `OSKext.cpp` links against; and `i386_vm_init.c` falls back to the memory-map size when
+     `boot_args.PhysicalMemorySize` is 0, which Chameleon never fills (otherwise `zone_init` panics). `tcp_init` needs AES,
+     so `corecrypto_aes.c` now has a standalone AES key schedule/ECB/CBC (checked against OpenSSL for 128/192/256 bit), and
+     `g_crypto_funcs` starts as an all-NULL table instead of NULL. AES-GCM and AES-XTS remain unavailable.
+     `docker/build-setup-tools.sh` defines the empty `__WATCHOS_PROHIBITED`-style availability macros the tree's headers use.
    - Per-version tooling now lives in the build: `build-xnu-old.sh` builds the tree's own `config`, `setsegname` and
      `kextsymboltool` (`docker/build-config.sh`, `docker/build-setup-tools.sh`; their output and command lines change
      between versions, e.g. `platforms.h` and `setsegname -n`), and the shims grew `installfile`/`install` (BSD flags),
