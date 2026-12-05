@@ -1,8 +1,8 @@
 diff --git a/osfmk/i386/i386_init.c b/osfmk/i386/i386_init.c
-index 445c6af..2a9b4a1 100644
+index 8005189..99ecda1 100644
 --- a/osfmk/i386/i386_init.c
 +++ b/osfmk/i386/i386_init.c
-@@ -440,6 +440,7 @@ i386_init(vm_offset_t boot_args_start)
+@@ -161,6 +161,7 @@ i386_init(vm_offset_t boot_args_start)
  		kprintf("Serial mode specified: %08X\n", serialmode);
  	}
  	if(serialmode & 1) {

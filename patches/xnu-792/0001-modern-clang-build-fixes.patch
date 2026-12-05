@@ -1698,6 +1698,52 @@ index 0000000..4eaf36c
 +/* the compiler lowers bzero() to ___bzero() (the C name __bzero) on Darwin; osfmk/i386 only defines _bzero */
 +extern void bzero(void *, unsigned long);
 +void __bzero(void *p, unsigned long n) { bzero(p, n); }
+diff --git a/libkern/libkern/c++/OSMetaClass.h b/libkern/libkern/c++/OSMetaClass.h
+index 5f2615c..1d741c3 100644
+--- a/libkern/libkern/c++/OSMetaClass.h
++++ b/libkern/libkern/c++/OSMetaClass.h
+@@ -94,33 +94,24 @@ typedef void (*_ptf_t)(void);
+ static inline _ptf_t
+ _ptmf2ptf(const OSMetaClassBase *self, void (OSMetaClassBase::*func)(void))
+ {
++    /* libxnu: clang uses the Itanium C++ ABI, not the gcc-2.95/-fapple-kext one this header assumed. */
+     union {
+ 	void (OSMetaClassBase::*fIn)(void);
+-	struct { 	// Pointer to member function 2.95
+-	    unsigned short fToff;
+-	    short  fVInd;
+-	    union {
+-		_ptf_t fPFN;
+-		short  fVOff;
+-	    } u;
+-	} fptmf2;
++	uintptr_t fVTOffset;
++	_ptf_t fPFN;
+     } map;
+ 
+     map.fIn = func;
+-    if (map.fptmf2.fToff)
+-	panic("Multiple inheritance is not supported");
+-    else if (map.fptmf2.fVInd < 0) {
+-	// Not virtual, i.e. plain member func
+-	return map.fptmf2.u.fPFN;
+-    } else {
++
++    if (map.fVTOffset & 1) {
+ 	union {
+ 	    const OSMetaClassBase *fObj;
+ 	    _ptf_t **vtablep;
+ 	} u;
+ 	u.fObj = self;
+-
+-	// Virtual member function so dereference vtable
+-	return (*u.vtablep)[map.fptmf2.fVInd - 1];
++	return *(_ptf_t *)(((uintptr_t)*u.vtablep) + map.fVTOffset - 1);
++    } else {
++	return map.fPFN;
+     }
+ }
+ 
 diff --git a/libsa/catalogue.cpp b/libsa/catalogue.cpp
 index abaf609..6e779f1 100644
 --- a/libsa/catalogue.cpp
@@ -1776,7 +1822,7 @@ index 52ee803..7011e08 100644
  DECOMMENT = /usr/local/bin/decomment
  
 diff --git a/makedefs/MakeInc.def b/makedefs/MakeInc.def
-index 937a465..47a0295 100644
+index 937a465..6280245 100644
 --- a/makedefs/MakeInc.def
 +++ b/makedefs/MakeInc.def
 @@ -86,7 +86,7 @@ endif
@@ -1793,7 +1839,7 @@ index 937a465..47a0295 100644
  endif
  
 -export CFLAGS_GEN = -static -g -nostdinc -nostdlib -no-cpp-precomp \
-+export CFLAGS_GEN = -w -fcommon -fno-stack-protector -Wno-implicit-function-declaration -Wno-int-conversion -Wno-incompatible-function-pointer-types -static -g -nostdinc -nostdlib -no-cpp-precomp \
++export CFLAGS_GEN = -w -fcommon -fno-zero-initialized-in-bss -fno-stack-protector -Wno-implicit-function-declaration -Wno-int-conversion -Wno-incompatible-function-pointer-types -static -g -nostdinc -nostdlib -no-cpp-precomp \
  	-fno-builtin -finline -fno-keep-inline-functions -msoft-float \
  	-fsigned-bitfields $(OTHER_CFLAGS) -force_cpusubtype_ALL
  
@@ -1884,6 +1930,18 @@ index f8d6329..0ef5aac 100644
  	ret
  1:
  	xorl		%eax, %eax
+diff --git a/osfmk/i386/idt.s b/osfmk/i386/idt.s
+index ea73007..ccbc191 100644
+--- a/osfmk/i386/idt.s
++++ b/osfmk/i386/idt.s
+@@ -173,6 +173,7 @@ L_ ## n:					;\
+ Entry(master_idt)
+ Entry(hi_remap_data)
+ 	.text
++	.align 12		/* libxnu: the trampolines are mapped from a page boundary; the linker no longer puts this one there */
+ Entry(hi_remap_text)
+ 
+ EXCEPTION(0x00,t_zero_div)
 diff --git a/osfmk/i386/idt64.s b/osfmk/i386/idt64.s
 index 7f9cdbb..3e938a4 100644
 --- a/osfmk/i386/idt64.s

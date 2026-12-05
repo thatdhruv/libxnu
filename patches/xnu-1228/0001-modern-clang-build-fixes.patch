@@ -133,6 +133,19 @@ index 0000000..4eaf36c
 +/* the compiler lowers bzero() to ___bzero() (the C name __bzero) on Darwin; osfmk/i386 only defines _bzero */
 +extern void bzero(void *, unsigned long);
 +void __bzero(void *p, unsigned long n) { bzero(p, n); }
+diff --git a/libkern/libkern/c++/OSMetaClass.h b/libkern/libkern/c++/OSMetaClass.h
+index ef527fd..3f945ef 100644
+--- a/libkern/libkern/c++/OSMetaClass.h
++++ b/libkern/libkern/c++/OSMetaClass.h
+@@ -53,7 +53,7 @@ class OSSerialize;
+ #elif defined(__arm__) && (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 2))
+ #define	APPLE_KEXT_LEGACY_ABI	0
+ #else
+-#define	APPLE_KEXT_LEGACY_ABI	1
++#define	APPLE_KEXT_LEGACY_ABI	0	/* libxnu: clang has no gcc-2.95 ABI */
+ #endif
+ 
+ #if APPLE_KEXT_VTABLE_PADDING
 diff --git a/makedefs/MakeInc.cmd b/makedefs/MakeInc.cmd
 index 1fa58a0..0f02461 100644
 --- a/makedefs/MakeInc.cmd
@@ -174,7 +187,7 @@ index 1fa58a0..0f02461 100644
  
  DSYMUTIL = /usr/bin/dsymutil
 diff --git a/makedefs/MakeInc.def b/makedefs/MakeInc.def
-index c4b6c21..4a61ec3 100644
+index c4b6c21..12a3b44 100644
 --- a/makedefs/MakeInc.def
 +++ b/makedefs/MakeInc.def
 @@ -142,7 +142,7 @@ export INSTALL_ARCHS 	= $(strip $(foreach my_config, $(SUPPORTED_ARCH_CONFIGS),
@@ -191,7 +204,7 @@ index c4b6c21..4a61ec3 100644
  # probes from the kernel.
  #
 -export CFLAGS_GEN = -static $(DEBUG_CFLAGS) -nostdinc -nostdlib \
-+export CFLAGS_GEN = -w -fcommon -fno-stack-protector -Wno-implicit-function-declaration -Wno-int-conversion -Wno-incompatible-function-pointer-types -static $(DEBUG_CFLAGS) -nostdinc -nostdlib \
++export CFLAGS_GEN = -w -fcommon -fno-zero-initialized-in-bss -fno-stack-protector -Wno-implicit-function-declaration -Wno-int-conversion -Wno-incompatible-function-pointer-types -static $(DEBUG_CFLAGS) -nostdinc -nostdlib \
  	-fno-builtin -finline -msoft-float \
  	-fsigned-bitfields $(OTHER_CFLAGS)
  
@@ -260,6 +273,18 @@ index e582635..fd81558 100644
  	ret
  1:
  	xorl		%eax, %eax
+diff --git a/osfmk/i386/idt.s b/osfmk/i386/idt.s
+index bc45d5d..26c75d5 100644
+--- a/osfmk/i386/idt.s
++++ b/osfmk/i386/idt.s
+@@ -179,6 +179,7 @@ L_ ## n:					;\
+ Entry(master_idt)
+ Entry(hi_remap_data)
+ 	.text
++	.align 12		/* libxnu: the trampolines are mapped from a page boundary; the linker no longer puts this one there */
+ Entry(hi_remap_text)
+ 
+ EXCEPTION(0x00,t_zero_div)
 diff --git a/osfmk/i386/idt64.s b/osfmk/i386/idt64.s
 index 64df3f2..cb0e4bc 100644
 --- a/osfmk/i386/idt64.s
