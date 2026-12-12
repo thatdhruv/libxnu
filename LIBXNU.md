@@ -121,6 +121,17 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      used a NULL mutex. `libxnu_prng_register()` (in `libkern/gen/libxnu_rt.c`, called from `kernel_bootstrap_thread`
      before `PE_init_iokit`) registers a small SHA-256 hash generator. It is for bring-up and has not been reviewed for
      cryptographic strength: do not rely on it for anything that needs real randomness.
+   - **10.15 (xnu-6153.141.1) builds and boots** (Darwin 19.6.0, same root-device wait after the 30 second `!BSD` pause).
+     `patches/xnu-6153` is the 10.14 set re-cut. **DriverKit support is stripped out:** its kernel headers
+     (`DriverKit/*.h`) and `*.iig.cpp` are generated from `.iig` files by Apple's closed `iig` tool. `iokit/DriverKit`
+     writes empty stub headers, the `.iig.cpp` files and `IOUserServer.cpp` are dropped from `iokit/conf/files`, the
+     `_Methods` dispatch macros in `OSMetaClass.h` are empty, and `iokit/Kernel/libxnu_driverkit.cpp` supplies
+     `IOUserServer` and friends as no-ops that report "unsupported" (user-space drivers (dexts) cannot load). Other
+     changes: `bsd/sys/Makefile` copies `_posix_availability.h` and `_symbol_aliasing.h` from the SDK (the generators
+     need bash and `availability.pl`); `-ftrivial-auto-var-init` flags are dropped; `nfs_node.c` was missing a `ctx`
+     declaration; the PRNG registration changed to `register_and_init_prng(ctx, funcs)` with per-CPU generators, so the
+     bring-up generator was adapted (same caveat: not for real randomness); `cc_rand_generate()` (used by
+     `necp_init`) needs a `ccrng` entry in the crypto table, which now returns `read_random()`.
    - Per-version tooling now lives in the build: `build-xnu-old.sh` builds the tree's own `config`, `setsegname` and
      `kextsymboltool` (`docker/build-config.sh`, `docker/build-setup-tools.sh`; their output and command lines change
      between versions, e.g. `platforms.h` and `setsegname -n`), and the shims grew `installfile`/`install` (BSD flags),
