@@ -159,6 +159,16 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      DriverKit-generated `CompleteDMA()` (dext-owned commands cannot exist here, so it is dropped); the trust cache
      runtime needs the Image4 interface that `AppleImage4.kext` registers, so `trust_cache_runtime_init()` logs and
      leaves the runtime NULL instead of panicking (`load_static_trust_cache()` already returns for a NULL runtime).
+   - **14 (xnu-10002.81.5) builds and boots** (Darwin 23.3.0, same root-device wait after the 30 second `!BSD` pause).
+     `patches/xnu-10002` is the 13 set re-cut (pass `10.15` to `mk-boot-disk.sh`). New in 14:
+     - `libxnu-fetch.sh` copies `EXTERNAL_HEADERS/TrustCache` from the 13 source drop: 14 includes it but no longer
+       ships it. `build-xnu-old.sh` passes `RC_DARWIN_KERNEL_VERSION` (the SDK has no `System.kext`) and
+       `DO_CTFMERGE=0`. The host SETUP tools get `tools-src/shim/libxnu_cdefs.h` for xnu's enum macros.
+     - The typed-allocator stand-ins need care here: an all-zero type summary reads as "data-only" and "pointer array",
+       which leaves no variable-size views and crashes `kalloc_init()`, so neither flag is derived from it, and two
+       zone-budget divisions are guarded against zero.
+     - `kmem` guard randomness goes through the crypto table (`random_generate`/`uniform`/`kmem_*`); the stand-ins draw
+       from the kernel PRNG. `IOExtensiblePaniclog` (DriverKit-only) is left out of the build.
    - Per-version tooling now lives in the build: `build-xnu-old.sh` builds the tree's own `config`, `setsegname` and
      `kextsymboltool` (`docker/build-config.sh`, `docker/build-setup-tools.sh`; their output and command lines change
      between versions, e.g. `platforms.h` and `setsegname -n`), and the shims grew `installfile`/`install` (BSD flags),

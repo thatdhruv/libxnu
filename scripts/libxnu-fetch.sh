@@ -21,4 +21,12 @@ dest=src/$tag
 if [ -d "$dest/.git" ]; then echo "$dest already fetched"; exit 0; fi
 git clone --depth 1 --branch "$tag" "$REPO" "$dest"
 echo "$tag" "$(git -C "$dest" rev-parse HEAD)" >> src/FETCHED.txt
+# 10002 (14) still includes <TrustCache/API.h> but no longer ships it: take Apple's copy from the 13 source drop
+case $tag in xnu-10002.*)
+  tmp=$(mktemp -d)
+  git clone -q --depth 1 --branch xnu-8792.81.2 --filter=blob:none --sparse "$REPO" "$tmp"
+  git -C "$tmp" sparse-checkout set EXTERNAL_HEADERS/TrustCache
+  cp -R "$tmp/EXTERNAL_HEADERS/TrustCache" "$dest/EXTERNAL_HEADERS/"
+  rm -rf "$tmp" ;;
+esac
 echo "fetched $tag -> $dest"

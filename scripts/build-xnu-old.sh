@@ -23,4 +23,6 @@ mkdir -p "$OBJROOT/SETUP/replacecontents"; ln -sf /usr/local/bin/replacecontents
 [ -d "$SRC/SETUP/setsegname" ] && for t in kextsymboltool setsegname; do rm -f "$OBJROOT/SETUP/$t/$t"; done && \
   bash /work/docker/build-setup-tools.sh "$SRC" /tmp && for t in kextsymboltool setsegname; do cp /tmp/$t "$OBJROOT/SETUP/$t/$t"; done
 SDK=${SDKROOT:-/opt/osxcross/target/SDK/MacOSX10.13.sdk}
+# 10002+ trees take the Darwin version from System.kext in the SDK or KDK, which the osxcross SDK does not have
+case $NAME in xnu-10002.*) export RC_DARWIN_KERNEL_VERSION=${RC_DARWIN_KERNEL_VERSION:-23.3.0}; set -- "$1" "$ARCH" "$KC" "${@:4}" DO_CTFMERGE=0 ;; esac
 cd "$SRC" && make ARCH_CONFIGS="$ARCH" KERNEL_CONFIGS="$KC" SDKROOT="$SDK" "${@:4}"
