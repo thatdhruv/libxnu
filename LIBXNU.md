@@ -142,6 +142,17 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      Chameleon provides no EFI/ACPI tables, so the firmware CPU count (0) falls back to 1; the DeviceTree is
      bounds-checked now, so an empty tree is used when the bootloader passes none; and the PRNG function table has a
      new `init_with_getentropy` entry (same bring-up caveat as before).
+   - **12 (xnu-8020.140.41) builds and boots** (Darwin 21.6.0, same root-device wait after the 30 second `!BSD` pause).
+     `patches/xnu-8020` is the 11 set re-cut (pass `10.15` to `mk-boot-disk.sh`, as for 11). New in 12: the typed
+     allocator needs Apple-clang builtins (`__builtin_xnu_type_signature/summary/types_compatible`), stood in by macros
+     in `kalloc.h` (no type bucketing); `kalloc_type_view_parse()` panics for `KCFormatDynamic`, so `kcformat.c`
+     reports the single-image kernel as `KCFormatStatic`; `uio_stackbuf_t` is a plain `char` (clang rejects arrays of
+     the over-aligned 1-byte type); `__firehose_merge_updates` returns `bool`. **`-ftrivial-auto-var-init=zero` is back
+     on**: `bsd_init()` reads an uninitialised `policy_check_flags` when no boot-arg is given, and Apple's build zeroes
+     it (the second, removed-from-clang flag stays out). The DriverKit stand-ins grew `IOUserServerCheckInToken`'s new
+     API and a minimal, real `IOSystemStateNotification` service: `IOService::setPlatform()` dereferences it
+     unconditionally, so a NULL stand-in gets turned into a trap by the optimiser. `__kernel_ptr_semantics` is
+     defined empty for the host SETUP tools.
    - Per-version tooling now lives in the build: `build-xnu-old.sh` builds the tree's own `config`, `setsegname` and
      `kextsymboltool` (`docker/build-config.sh`, `docker/build-setup-tools.sh`; their output and command lines change
      between versions, e.g. `platforms.h` and `setsegname -n`), and the shims grew `installfile`/`install` (BSD flags),
