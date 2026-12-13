@@ -1,0 +1,22 @@
+diff --git a/osfmk/i386/i386_init.c b/osfmk/i386/i386_init.c
+index ad1f15c..da66940 100644
+--- a/osfmk/i386/i386_init.c
++++ b/osfmk/i386/i386_init.c
+@@ -935,6 +935,7 @@ i386_init(void)
+ 	}
+ 	if (serialmode & SERIALMODE_OUTPUT) {
+ 		serial_console_enabled = true;
++		(void)serial_init();	/* libxnu: UART was only initialised for debug=DB_KPRT */
+ 		(void)switch_to_serial_console();
+ 		disableConsoleOutput = FALSE; /* Allow printfs to happen */
+ 	}
+@@ -953,6 +954,9 @@ i386_init(void)
+ 	}
+ 
+ 	max_cpus_from_firmware = acpi_count_enabled_logical_processors();
++	if (max_cpus_from_firmware == 0) {
++		max_cpus_from_firmware = 1;     /* libxnu: no EFI/ACPI from Chameleon; boot CPU only */
++	}
+ 
+ 	if (PE_parse_boot_argn("cpus", &cpus, sizeof(cpus))) {
+ 		if ((0 < cpus) && (cpus < max_ncpus)) {

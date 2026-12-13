@@ -132,6 +132,16 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      declaration; the PRNG registration changed to `register_and_init_prng(ctx, funcs)` with per-CPU generators, so the
      bring-up generator was adapted (same caveat: not for real randomness); `cc_rand_generate()` (used by
      `necp_init`) needs a `ccrng` entry in the crypto table, which now returns `read_random()`.
+   - **11 (xnu-7195.141.2) builds and boots** (Darwin 20.6.0, same root-device wait after the 30 second `!BSD` pause).
+     `patches/xnu-7195` is the 10.15 set re-cut, with the same DriverKit stand-ins (plus `IOUserServerCheckInToken` and a
+     few new `IOUserServer` members). Pass **`10.15`, not `11`,** as the OS version to `mk-boot-disk.sh`: Chameleon
+     only picks the modern boot_args layout for a `10.x` plist, and with `11` the kernel gets an old-layout structure
+     (`ksize` 0, no device tree) and zeroes its own memory in `Idle_PTs_init`. Other changes: the kernel does not run
+     `generate_symbolset_plist.sh`'s `plutil` (`PLUTIL = true`); the host SETUP tools get a `mach/vm_page_size.h` shim
+     (`tools-src/shim/mach/`); `MAP_32BIT` is defined unconditionally; `ml_init_max_cpus()` is now `ml_set_max_cpus()`;
+     Chameleon provides no EFI/ACPI tables, so the firmware CPU count (0) falls back to 1; the DeviceTree is
+     bounds-checked now, so an empty tree is used when the bootloader passes none; and the PRNG function table has a
+     new `init_with_getentropy` entry (same bring-up caveat as before).
    - Per-version tooling now lives in the build: `build-xnu-old.sh` builds the tree's own `config`, `setsegname` and
      `kextsymboltool` (`docker/build-config.sh`, `docker/build-setup-tools.sh`; their output and command lines change
      between versions, e.g. `platforms.h` and `setsegname -n`), and the shims grew `installfile`/`install` (BSD flags),
