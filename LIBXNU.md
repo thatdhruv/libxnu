@@ -153,6 +153,12 @@ macOS-to-XNU mapping is from memory and still needs checking against Apple's rel
      API and a minimal, real `IOSystemStateNotification` service: `IOService::setPlatform()` dereferences it
      unconditionally, so a NULL stand-in gets turned into a trap by the optimiser. `__kernel_ptr_semantics` is
      defined empty for the host SETUP tools.
+   - **13 (xnu-8792.81.2) builds and boots** (Darwin 22.6.0, same root-device wait after the 30 second `!BSD` pause).
+     `patches/xnu-8792` is the 12 set re-cut (pass `10.15` to `mk-boot-disk.sh`). New in 13: `IOUserServer` derives from
+     `IOUserClient2022`, so the DriverKit stand-ins follow the new signatures; `IODMACommand::free()` called a
+     DriverKit-generated `CompleteDMA()` (dext-owned commands cannot exist here, so it is dropped); the trust cache
+     runtime needs the Image4 interface that `AppleImage4.kext` registers, so `trust_cache_runtime_init()` logs and
+     leaves the runtime NULL instead of panicking (`load_static_trust_cache()` already returns for a NULL runtime).
    - Per-version tooling now lives in the build: `build-xnu-old.sh` builds the tree's own `config`, `setsegname` and
      `kextsymboltool` (`docker/build-config.sh`, `docker/build-setup-tools.sh`; their output and command lines change
      between versions, e.g. `platforms.h` and `setsegname -n`), and the shims grew `installfile`/`install` (BSD flags),
